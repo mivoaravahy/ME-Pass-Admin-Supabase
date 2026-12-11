@@ -28,6 +28,10 @@
   });
   var uid = null, email = "", channel = null, started = false, readyCb = null, readyDone = false;
   var online = true, pushing = false, pushTimer = null, applyTimer = null;
+  var GUEST_KEY = "sb.guest.token", G_KNOWN = "sb.guest.known", G_PEND = "sb.guest.pending";
+  function gtok() { try { return ls.getItem(GUEST_KEY) || ""; } catch (e) { return ""; } }
+  var guest = !!gtok(), gFlushing = false;   // mode invité : accès par code à 6 chiffres (consultation + ajout seulement)
+  window.__isGuest = function () { return guest; };
   var lastSeen = {};   // dernière valeur connue (forme canonique) par clé : évite les échos
 
   // ---------- utilitaires ----------
@@ -63,6 +67,7 @@
   Storage.prototype.setItem = function (k, v) {
     rawSet.call(this, k, v);
     if (this === ls && !applying && isSyncKey(k)) {
+      if (guest) { if (k === STORE_KEY) guestDetect(); return; }
       var d = getDirty(); d[k] = 1; setDirty(d);
       schedulePush();
     }
@@ -93,6 +98,59 @@
     } catch (e) { online = false; console.warn("Envoi différé :", e && e.message); }
     pushing = false; refreshBadge();
     if (Object.keys(getDirty()).length && online) schedulePush(1500);
+  }
+
+  // ---------- mode invité ----------
+  function jget(k, d) { try { var r = ls.getItem(k); return r ? JSON.parse(r) : d; } catch (e) { return d; } }
+  function jset(k, v) { try { rawSet.call(ls, k, JSON.stringify(v)); } catch (e) {} }
+  function guestDetect() {   // repère les nouveaux membres ajoutés par l'invité et les envoie
+    var cur = readLocal(STORE_KEY); if (!Array.isArray(cur)) return;
+    var kn = {}, pn = {}, pend = jget(G_PEND, []);
+    jget(G_KNOWN, []).forEach(function (i) { kn[i] = 1; }); pend.forEach(function (x) { pn[x.id] = 1; });
+    var add = cur.filter(function (x) { return x && x.id && !kn[x.id] && !pn[x.id]; });
+    if (add.length) jset(G_PEND, pend.concat(add));
+    guestFlush();
+  }
+  function guestMerge(remote) {   // liste du serveur + ajouts encore en attente d'envoi
+    var ids = {}, pend = jget(G_PEND, []);
+    remote.forEach(function (x) { ids[x.id] = 1; });
+    jset(G_KNOWN, remote.map(function (x) { return x.id; }));
+    return remote.concat(pend.filter(function (x) { return !ids[x.id]; }));
+  }
+  async function guestFlush() {
+    if (!guest || gFlushing) return;
+    gFlushing = true;
+    try {
+      var pend = jget(G_PEND, []);
+      while (pend.length) {
+        var r = await sb.rpc("guest_add_entry", { p_token: gtok(), p_entry: pend[0] });
+        if (r.error) throw r.error;
+        if (r.data === null) { guestQuit(); return; }   // accès retiré par le propriétaire
+        pend.shift(); jset(G_PEND, pend);
+        var merged = guestMerge(r.data);
+        if (canon(merged) !== canon(readLocal(STORE_KEY))) { writeLocal(STORE_KEY, merged); scheduleApply(); }
+      }
+      online = true;
+    } catch (e) { online = false; }
+    gFlushing = false;
+  }
+  async function guestPull() {
+    var r = await sb.rpc("guest_data", { p_token: gtok() });
+    if (r.error) throw r.error;
+    if (r.data === null) { guestQuit(); return false; }
+    var changed = false;
+    SYNC_KEYS.forEach(function (k) {
+      var v = r.data[k]; if (v === undefined) return;
+      if (k === STORE_KEY) { if (!Array.isArray(v)) return; v = guestMerge(v); }
+      if (canon(v) !== canon(readLocal(k))) { writeLocal(k, v); changed = true; }
+    });
+    applying = true; try { rawSet.call(ls, SEED_KEY, "1"); } catch (e) {} applying = false;
+    online = true; return changed;
+  }
+  async function guestSync() { await guestFlush(); try { if (await guestPull()) scheduleApply(); } catch (e) { online = false; } }
+  function guestQuit() {   // quitte le mode invité : on efface la copie des données sur ce téléphone
+    SYNC_KEYS.concat([GUEST_KEY, G_KNOWN, G_PEND, SEED_KEY, DIRTY_KEY]).forEach(function (k) { try { ls.removeItem(k); } catch (e) {} });
+    location.reload();
   }
 
   // ---------- réception depuis Supabase ----------
@@ -145,6 +203,7 @@
       });
   }
   async function resync() {   // rattrape ce qui a pu être manqué (hors-ligne, application en arrière-plan)
+    if (guest) { guestSync(); return; }
     if (!uid) return;
     try { if (await pullAll()) scheduleApply(); } catch (e) { online = false; }
     refreshBadge(); push();
@@ -158,8 +217,14 @@
     finishReady();
     subscribe(); push(); refreshBadge();
   }
+  async function guestStart() {
+    var t = setTimeout(finishReady, 5000);   // hors-ligne : on ouvre avec la copie locale
+    try { await guestPull(); } catch (e) { online = false; }
+    clearTimeout(t); finishReady(); guestFlush();
+  }
   async function start() {
     if (started) return; started = true;
+    if (guest) { guestStart(); return; }
     var hasStored = false;
     try { for (var i = 0; i < ls.length; i++) { var k = ls.key(i); if (k && /^sb-.*-auth-token$/.test(k)) hasStored = true; } } catch (e) {}
     // hors-ligne avec un compte déjà connecté : on ouvre quand même l'application avec les données locales
@@ -177,6 +242,7 @@
   window.addEventListener("offline", function () { online = false; refreshBadge(); });
   document.addEventListener("visibilitychange", function () { if (!document.hidden) resync(); });
   setInterval(function () { if (uid && Object.keys(getDirty()).length) push(); }, 15000);
+  setInterval(function () { if (guest && !document.hidden) guestSync(); }, 30000);
 
   window.SyncReady = function (cb) { readyCb = cb; if (readyDone) { readyCb = null; cb(); } else start(); };
 
@@ -200,7 +266,7 @@
       '<input id="sbem" type="email" autocomplete="username" placeholder="Adresse e-mail">' +
       '<input id="sbpw" type="password" autocomplete="current-password" placeholder="Mot de passe (6 caractères min.)">' +
       '<div id="sberr"></div>' +
-      '<button class="sbb pri" id="sbin">Se connecter</button><button class="sbb" id="sbup">Créer le compte</button></div>';
+      '<button class="sbb pri" id="sbin">Se connecter</button><button class="sbb" id="sbup">Créer le compte</button><button class="sbb" id="sbgs" style="margin-top:6px">Mode invité</button></div>';
     document.body.appendChild(o);
     var err = o.querySelector("#sberr"), b1 = o.querySelector("#sbin"), b2 = o.querySelector("#sbup");
     async function go(signup) {
@@ -216,6 +282,33 @@
       } catch (e) { err.textContent = errMsg(e); b1.disabled = b2.disabled = false; }
     }
     b1.onclick = function () { go(false); }; b2.onclick = function () { go(true); };
+    o.querySelector("#sbgs").onclick = function () { guestForm(o); };
+  }
+  function guestForm(o) {   // saisie du code d'invitation à 6 chiffres
+    var bx = o.querySelector(".bx");
+    bx.innerHTML = '<h2>Mode invité</h2><p>Entrez le code à 6 chiffres donné par le propriétaire.</p>' +
+      '<input id="sbcd" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="one-time-code" placeholder="000000" style="text-align:center;letter-spacing:.35em;font-size:24px">' +
+      '<div id="sberr"></div><button class="sbb pri" id="sbgo">Entrer</button><button class="sbb" id="sbbk">← Retour</button>';
+    var err = bx.querySelector("#sberr"), inp = bx.querySelector("#sbcd"), go = bx.querySelector("#sbgo");
+    inp.focus();
+    inp.oninput = function () { inp.value = inp.value.replace(/\D/g, "").slice(0, 6); err.textContent = ""; };
+    bx.querySelector("#sbbk").onclick = function () { o.remove(); showLogin(); };
+    async function enter() {
+      if (inp.value.length !== 6) { err.textContent = "Le code doit avoir 6 chiffres."; return; }
+      go.disabled = true; err.textContent = "";
+      try {
+        var r = await sb.rpc("redeem_invite", { p_code: inp.value });
+        if (r.error) throw r.error;
+        var res = r.data || {};
+        if (res.error === "locked") throw new Error("Trop d'essais : réessayez dans 10 minutes.");
+        if (!res.token) throw new Error("Code incorrect ou déjà utilisé.");
+        rawSet.call(ls, GUEST_KEY, res.token); guest = true;
+        try { await guestPull(); } catch (e) {}
+        o.remove(); finishReady();
+      } catch (e) { err.textContent = errMsg(e); go.disabled = false; }
+    }
+    go.onclick = enter;
+    inp.onkeydown = function (ev) { if (ev.key === "Enter") enter(); };
   }
 
   // ---------- interface : pastille sur la photo du créateur + tiroir dans les Paramètres ----------
@@ -236,7 +329,27 @@
     var st = document.getElementById("sbstat"); if (st) st.textContent = statusText();
   }
   window.__sbClosePanel = function () {};
+  var CLOUD = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"/></svg>';
+  var KEY = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="15" r="4"/><line x1="10.85" y1="12.15" x2="19" y2="4"/><line x1="18" y1="5" x2="20" y2="7"/><line x1="15" y1="8" x2="17" y2="10"/></svg>';
+  function fmtCode(c) { return c ? c.slice(0, 3) + " " + c.slice(3) : "······"; }
+  window.__inviteCard = function (openKey) {   // propriétaire seulement
+    if (!uid) return "";
+    return '<details class="card dr" id="ivcard"' + (openKey === "invite" ? " open" : "") + '><summary><span class="sl"><span class="si">' + KEY + '</span>Invitation</span></summary><div class="in">' +
+      '<p class="note">Code à donner à un invité (usage unique : il change dès qu\'il est utilisé).</p>' +
+      '<div id="ivcode" style="font-size:30px;font-weight:700;letter-spacing:.18em;text-align:center;padding:10px 0;font-family:ui-monospace,monospace">······</div>' +
+      '<p class="note" id="ivnote">L\'invité peut consulter et ajouter des membres, mais ni modifier ni supprimer.</p>' +
+      '<div class="row"><button id="ivcp">Copier</button><button id="ivnew">Nouveau code</button></div>' +
+      '<div class="row" style="margin-top:8px"><button id="ivrv">Retirer tous les invités</button></div></div></details>';
+  };
+  async function loadInvite(d, fn) {
+    var el = d.querySelector("#ivcode"); if (!el) return;
+    try { var r = await sb.rpc(fn || "my_invite_code"); if (r.error) throw r.error; el.textContent = fmtCode(r.data); el.dataset.c = r.data || ""; }
+    catch (e) { el.textContent = "—"; var n = d.querySelector("#ivnote"); if (n) n.textContent = "Code indisponible (hors-ligne, ou le SQL d'invitation n'est pas installé dans Supabase)."; }
+  }
   window.__syncCard = function (openKey) {
+    if (guest) return '<details class="card dr"' + (openKey === "sync" ? " open" : "") + '><summary><span class="sl"><span class="si">' + CLOUD + '</span>Mode invité</span></summary><div class="in">' +
+      '<p class="note">Tu peux consulter et ajouter des membres. La modification et la suppression sont désactivées.</p>' +
+      '<div class="row"><button id="gqt">Quitter le mode invité</button></div></div></details>';
     var body = uid
       ? '<p class="note">Compte : <b>' + email.replace(/[<>&"]/g, "") + '</b><br><span id="sbstat">' + statusText() + '</span></p>' +
         '<div class="row"><button class="p" id="sbnow">Synchroniser maintenant</button><button id="sbout">Se déconnecter</button></div>'
@@ -244,6 +357,21 @@
     return '<details class="card dr"' + (openKey === "sync" ? " open" : "") + '><summary><span class="sl"><span class="si"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"/></svg></span>Synchronisation</span></summary><div class="in">' + body + '</div></details>';
   };
   window.__syncBind = function (d) {
+    var gq = d.querySelector("#gqt");
+    if (gq) gq.onclick = async function () {
+      if (!window.pinBox || !(await window.pinBox("Quitter le mode invité ?", "La copie des données sera effacée de ce téléphone. Entre le code pour confirmer.", false))) return;
+      guestQuit();
+    };
+    if (uid && d.querySelector("#ivcard")) {
+      loadInvite(d);
+      var cp = d.querySelector("#ivcp"), nw = d.querySelector("#ivnew"), rv = d.querySelector("#ivrv");
+      if (cp) cp.onclick = function () { var c = d.querySelector("#ivcode").dataset.c; if (c && window.copy) window.copy(c); };
+      if (nw) nw.onclick = function () { loadInvite(d, "new_invite_code"); };
+      if (rv) rv.onclick = async function () {
+        if (!window.pinBox || !(await window.pinBox("Retirer tous les invités ?", "Ils n'auront plus accès aux données. Entre le code pour confirmer.", false))) return;
+        try { var r = await sb.rpc("revoke_guests"); if (r.error) throw r.error; if (window.toast) window.toast("Invités retirés ✓"); } catch (e) { if (window.toast) window.toast(errMsg(e)); }
+      };
+    }
     var now = d.querySelector("#sbnow");
     if (now) now.onclick = async function () {
       this.disabled = true; this.textContent = "Synchronisation…";

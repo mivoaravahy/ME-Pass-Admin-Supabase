@@ -469,6 +469,7 @@ const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt
 const uid = () => (crypto.randomUUID ? crypto.randomUUID() : String(Date.now() + Math.random()));
 const svcKey = e => (e.nom || "").trim().toLowerCase();
 const svcName = e => (e.nom || "").trim() || tr("Sans nom");
+const isGuest = () => !!(window.__isGuest && window.__isGuest());   // mode invité : consultation + ajout seulement
 const emKey = s => String(s || "").trim().toLowerCase();
 // un membre ne peut pas avoir deux cartes avec le même e-mail
 const dupCard = (nom, email, exceptId) => emKey(email) && entries.find(x => x.id !== exceptId && svcKey(x) === svcKey({ nom }) && emKey(x.email) === emKey(email));
@@ -1314,6 +1315,7 @@ function tonoCancelAsk() {   // Annuler / bouton Retour du téléphone dans le f
 }
 function tonoRowMenuClose() { const m = document.getElementById("trm"); if (m) m.remove(); const b = document.getElementById("trb"); if (b) b.remove(); }
 function tonoRowMenu(i, btn) {   // menu « ⋮ » : Modifier / Supprimer
+  if (isGuest()) return;
   tonoRowMenuClose();
   const r = btn.getBoundingClientRect(), app = $("#app");
   const bk = document.createElement("div"); bk.id = "trb"; bk.className = "tbd"; bk.onclick = tonoRowMenuClose;
@@ -1335,10 +1337,12 @@ function tonoRowMenu(i, btn) {   // menu « ⋮ » : Modifier / Supprimer
 }
 // Modifier / Supprimer : MÊME fonctionnement dans Paramètres › Modifier / Supprimer et dans le menu ⋮ du membre (code 2004, sans empreinte)
 function memberEdit(id, back) {   // back = true : on revient à la liste des Paramètres ensuite
+  if (isGuest()) return;
   const en = entries.find(e => e.id === id); if (!en) return;
   pinBox(tr("Modifier ce membre ?"), tr("Entre le code pour confirmer."), false).then(ok => { if (ok) editDialog(en, "", back); });
 }
 function memberDelete(id, back) {
+  if (isGuest()) return;
   const en = entries.find(e => e.id === id); if (!en) return;
   pinBox(tr("Supprimer ce membre ?"), fmt("« {name} » ({email}) sera supprimé définitivement.", { name: svcName(en), email: en.email || tr("sans e-mail") }), false)
     .then(ok => { if (!ok) return; entries = entries.filter(e => e.id !== id); save(); render(); if (current === null) window.scrollTo(0, 0); if (back) settingsDialog("mod"); doneBox(tr("Membre supprimé"), fmt("« {name} » a bien été supprimé.", { name: svcName(en) })); });
@@ -1364,7 +1368,7 @@ function memberMenu(g, btn) {   // « ⋮ » de la page d'un membre : petit menu
 }
 function renderTono() {
   const app = $("#app"), t = TONOS[tonoSel];
-  const rowOf = (x, i) => `<div class="tit${i === tonoSel ? " on" : ""}" data-i="${i}"><div class="tt"><b>${esc(x.titre)}</b>${x.ecr ? `<span class="wr">Mpanoratra : ${esc(x.ecr)}</span>` : ""}<span>${esc((x.strophes[0] || [""])[0])}</span></div><button type="button" class="tdots" data-d="${i}" aria-label="${esc(tr("Plus d'actions"))}"><svg viewBox="0 0 24 24"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg></button></div>`;
+  const rowOf = (x, i) => `<div class="tit${i === tonoSel ? " on" : ""}" data-i="${i}"><div class="tt"><b>${esc(x.titre)}</b>${x.ecr ? `<span class="wr">Mpanoratra : ${esc(x.ecr)}</span>` : ""}<span>${esc((x.strophes[0] || [""])[0])}</span></div>${isGuest() ? "" : `<button type="button" class="tdots" data-d="${i}" aria-label="${esc(tr("Plus d'actions"))}"><svg viewBox="0 0 24 24"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg></button>`}</div>`;
   const nrm = z => String(z || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
   const noRes = `<div class="tnr">${esc(tr("Aucun résultat"))}</div>`;
   const rowsHtml = () => {   // liste filtrée par la recherche (titre, auteur ou texte du poème) ; les index d'origine sont conservés
@@ -1439,7 +1443,7 @@ function renderTono() {
   const main = !tonoReady ? "" : tonoMode === "list" || !t
     ? (TONOS.length ? `<div class="tlw"><div class="tsr"><input id="tq" type="search" autocomplete="off" placeholder="${esc(tr("Rechercher un tononkalo…"))}" value="${esc(tonoQ)}"></div><div class="tlist" id="tlist">${rows || noRes}</div></div>` : none)
     : `<div class="poem${an}" data-pfx="${prefs.pfx}"><div class="tx">${t.strophes.map(st => `<p class="st">${st.map(esc).join("<br>")}</p>`).join("")}</div>${t.ecr ? `<p class="wr">Mpanoratra :<span>${esc(t.ecr)}</span></p>` : ""}</div>`;
-  const menu = tonoMenu ? `<div class="tmenu"><button type="button" data-o="list">${ICO_LIST}${esc(tr("Liste"))}</button><button type="button" data-o="style">${ICO_STYLE}${esc(tr("Style"))}</button><button type="button" data-o="add">${ICO_ADD}${esc(tr("Ajouter"))}</button></div>` : "";
+  const menu = tonoMenu ? `<div class="tmenu"><button type="button" data-o="list">${ICO_LIST}${esc(tr("Liste"))}</button><button type="button" data-o="style">${ICO_STYLE}${esc(tr("Style"))}</button>${isGuest() ? "" : `<button type="button" data-o="add">${ICO_ADD}${esc(tr("Ajouter"))}</button>`}</div>` : "";
   const drawer = tonoStyle ? `<div class="tdr" id="tdr"><div class="gr"></div><h3>${esc(tr("Style du poème"))}</h3><div class="opts">${PFX.map(([v, l]) => `<button type="button" data-v="${v}" class="${prefs.pfx === v ? "on" : ""}">${v === "none" ? esc(tr("Normal")) : l}</button>`).join("")}</div></div>` : "";
   const topH = `<div class="top">${menuBar()}<span class="sp"></span><span class="note crt">Tononkalo</span><span style="width:44px;flex:none"></span></div>`;
   const head = tonoReady && tonoMode !== "list" && t   // poème ouvert : l'en-tête et le titre forment UN SEUL bloc collant
@@ -1567,10 +1571,10 @@ function renderMenu() {
 function renderService(g) {
   const app = $("#app");
   app.innerHTML = `
-  ${topBar(`<button type="button" class="mdots" id="mdots" aria-label="${esc(tr("Plus d'actions"))}"><svg viewBox="0 0 24 24"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg></button>`)}
-  <div class="row" style="gap:14px;margin-bottom:12px">${avatar(g.name, photoOf(g.items), "big")}
+  ${topBar(isGuest() ? "" : `<button type="button" class="mdots" id="mdots" aria-label="${esc(tr("Plus d'actions"))}"><svg viewBox="0 0 24 24"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg></button>`)}
+  <div class="row" style="gap:14px;margin-bottom:12px">${avatar(g.name, photoOf(g.items), "big", !isGuest())}
     <div><h1>${esc(g.name)}</h1>${g.admin ? '<span class="adm">ADMIN</span>' : ""}
-    <div class="row" style="margin-top:6px"><button data-t="ph">${tr("Changer la photo")}</button>${photoOf(g.items) ? `<button data-t="rmph">${tr("Retirer")}</button>` : ""}</div></div></div>
+    ${isGuest() ? "" : `<div class="row" style="margin-top:6px"><button data-t="ph">${tr("Changer la photo")}</button>${photoOf(g.items) ? `<button data-t="rmph">${tr("Retirer")}</button>` : ""}</div>`}</div></div>
   <div class="card" style="padding:4px 16px">${field("ID", g.items[0].idm)}</div>
   ${warn()}
   ${g.items.some((e, n) => emKey(e.email) && g.items.findIndex(x => emKey(x.email) === emKey(e.email)) !== n) ? `<div class="card note" style="color:var(--bad)">⚠ ${esc(tr("Deux cartes ont le même e-mail : supprime-en une (menu ⋮ › Supprimer)."))}</div>` : ""}
@@ -1581,10 +1585,10 @@ function renderService(g) {
     </div>`).join("")}
   <dialog id="dlg"></dialog>`;
 
-  $("#mdots").onclick = ev => memberMenu(g, ev.currentTarget);   // ⋮ : Modifier / Supprimer (le retour se fait par le menu ☰ ou le bouton retour du téléphone)
+  if ($("#mdots")) $("#mdots").onclick = ev => memberMenu(g, ev.currentTarget);   // ⋮ : Modifier / Supprimer (le retour se fait par le menu ☰ ou le bouton retour du téléphone)
   app.onclick = ev => {
     const t = ev.target.closest("[data-t]");
-    if (t) { if (t.dataset.t === "ph") return pickPhoto(g.key); if (t.dataset.t === "rmph") return setPhoto(g.key, ""); }
+    if (t && !isGuest()) { if (t.dataset.t === "ph") return pickPhoto(g.key); if (t.dataset.t === "rmph") return setPhoto(g.key, ""); }
     const b = ev.target.closest("button[data-a]"); if (!b) return;
     if (b.closest("#trm")) return;   // boutons du menu ⋮ : déjà traités par memberMenu (sinon le code était demandé 2 fois et « Modifier » ouvrait une nouvelle inscription)
     const a = b.dataset.a, card = b.closest(".card"), id = card?.dataset.id;
@@ -1619,10 +1623,11 @@ function settingsDialog(openKey) {
     <details class="card dr"${openKey === "bio" ? " open" : ""}><summary><span class="sl"><span class="si"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 10a2 2 0 0 0-2 2c0 1.02-.1 2.51-.26 4"/><path d="M14 13.12c0 2.38 0 6.38-1 8.88"/><path d="M17.29 21.02c.12-.6.43-2.3.5-3.02"/><path d="M2 12a10 10 0 0 1 18-6"/><path d="M2 16h.01"/><path d="M21.8 16c.2-2 .131-5.354 0-6"/><path d="M5 19.5C5.5 18 6 15 6 12a6 6 0 0 1 .34-2"/><path d="M8.65 22c.21-.66.45-1.32.57-2"/><path d="M9 6.8a6 6 0 0 1 9 5.2v2"/></svg></span>${tr("Empreinte digitale")}</span></summary><div class="in">
       <p class="note" id="bnote">${tr(bioAvail() ? "Ouvre l'application avec une empreinte enregistrée sur ce téléphone. Rien ne s'affiche sur l'écran de sécurité : il suffit de poser le doigt." : "Disponible seulement dans l'application Android, avec une empreinte enregistrée sur le téléphone.")}</p>
       ${bioAvail() ? `<div class="row"><button id="bio1"${bioEnabled() ? "" : ' class="p"'}>${tr(bioEnabled() ? "Désactiver" : "Activer")}</button></div>` : ""}</div></details>
-    <details class="card dr"${openKey === "mod" ? " open" : ""}><summary><span class="sl"><span class="si"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg></span>${tr("Modifier / Supprimer")}</span></summary><div class="in">
+    ${isGuest() ? "" : `<details class="card dr"${openKey === "mod" ? " open" : ""}><summary><span class="sl"><span class="si"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg></span>${tr("Modifier / Supprimer")}</span></summary><div class="in">
       <div class="stk"><input id="sq" placeholder="${tr("Rechercher un service ou un e-mail…")}" autocomplete="off"></div>
-      <div id="sl">${editList("")}</div></div></details>
+      <div id="sl">${editList("")}</div></div></details>`}
     ${window.__syncCard ? window.__syncCard(openKey) : ""}
+    ${window.__inviteCard ? window.__inviteCard(openKey) : ""}
     <details class="card dr"><summary><span class="sl"><span class="si"><svg viewBox="0 0 24 24" aria-hidden="true"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg></span>${tr("Envoyer la liste des membres")}</span></summary><div class="in">
       <p class="note">${fmt("Envoie automatiquement un message à {mail} avec la liste des noms des membres ({n}). Aucun mot de passe n'est envoyé.", { mail: MAIL_TO, n: entries.length })}</p>
       <p class="note">${esc(tr("La liste à jour des tononkalo est aussi envoyée dans le message, en texte (JSON)."))}</p>
@@ -1639,7 +1644,7 @@ function settingsDialog(openKey) {
     g.querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b));
     if (g.dataset.p === "lg") { render(); settingsDialog("lg"); }
   });
-  $("#sq").oninput = ev => { $("#sl").innerHTML = editList(ev.target.value); };
+  const sqi = $("#sq"); if (sqi) sqi.oninput = ev => { $("#sl").innerHTML = editList(ev.target.value); };
   $("#cx").onclick = () => d.close();
   if (window.__syncBind) window.__syncBind(d);
   d.addEventListener("close", () => { if (!document.getElementById("gate")) bioStop(); }, { once: true });   // on arrête d'écouter si la fenêtre est fermée
@@ -1834,7 +1839,7 @@ function editDialog(e, presetNom, back) {
         if (!validEmail(data.email)) { $("#er").textContent = tr("E-mail invalide : vérifie le format (exemple : nom@domaine.com)"); f.style.outline = "2px solid var(--bad)"; f.focus(); return; }
         if (dupCard(data.nom, data.email, e && e.id)) { $("#er").textContent = tr(DUP_MSG); f.style.outline = "2px solid var(--bad)"; return; }
       }
-      if (last) finish(); else { i++; step(); }
+      if (last) { if (isGuest() && !e) pinBox(tr("Enregistrer ce membre ?"), tr("Entre le code pour confirmer."), false).then(ok => { if (ok) finish(); }); else finish(); } else { i++; step(); }
     };
     $("#ef").onsubmit = ev => { ev.preventDefault(); go(); };   // Enter = suivant
   }
