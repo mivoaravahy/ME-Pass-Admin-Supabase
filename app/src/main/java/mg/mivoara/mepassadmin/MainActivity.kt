@@ -1,8 +1,10 @@
 package mg.mivoara.mepassadmin
 
+import android.Manifest
 import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.graphics.Color
 import android.graphics.PorterDuff
 import android.net.Uri
@@ -124,6 +126,16 @@ class MainActivity : Activity() {
         )
         setContentView(root)
 
+        // Rappel horaire du check-in (notification hors de l'application) + widget de l'écran d'accueil
+        Reminder.ensureChannel(this)
+        Reminder.schedule(this)
+        CheckinWidget.updateAll(this)
+        if (Build.VERSION.SDK_INT >= 33 && savedInstanceState == null &&
+            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) {
+            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), REQ_NOTIF)
+        }
+
         if (savedInstanceState == null) {
             webView.loadUrl("file:///android_asset/index.html")
             Handler(Looper.getMainLooper()).postDelayed({ hideSplash() }, SPLASH_MS)
@@ -219,6 +231,7 @@ class MainActivity : Activity() {
 
     companion object {
         private const val REQ_FILE = 1001
+        private const val REQ_NOTIF = 1002
         private const val SPLASH_MS = 2200L   // durée d'affichage de l'image de démarrage
     }
 }
