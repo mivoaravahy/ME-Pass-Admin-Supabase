@@ -36,3 +36,10 @@ Les données (liste des accès, profil créateur, poèmes ajoutés/modifiés/sup
 Fichiers ajoutés : `app/src/main/assets/sync.js` (logique de synchronisation) et `app/src/main/assets/supabase.min.js` (bibliothèque supabase-js 2.119.2). L'URL et la clé publique sont en haut de `sync.js`.
 
 Non synchronisés (propres à chaque téléphone) : code PIN, empreinte, thème, langue.
+
+## Rappel check-in + widget
+
+- **Notification** : toutes les heures, de 6 h à 23 h, tant que le check-in du jour n'est pas fait, une notification apparaît dans la barre de notifications du téléphone (même application fermée). Elle a un bouton « J'ai fait le check-in » : un appui l'enregistre et arrête les rappels du jour. Les heures se changent dans `CheckinStore.kt` (`START_HOUR`, `END_HOUR`).
+- **Widget** : appui long sur l'écran d'accueil > Widgets > « Check-in ME Pass ». Il montre 7 jours (4 jours passés, aujourd'hui, 2 jours à venir), la série en cours et le bouton « J'ai fait le check-in ».
+- Android 13 et plus : accepter l'autorisation « Notifications » au premier lancement.
+- Pour couper les rappels : Paramètres Android > Applications > ME Pass Admin > Notifications > « Rappel check-in ME Pass ».
