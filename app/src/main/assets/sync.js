@@ -292,6 +292,8 @@
   setInterval(function () { if (guest && !document.hidden) guestSync(); }, 30000);
   setInterval(function () { if (uid && !document.hidden) sharedPull().then(function (c) { if (c) scheduleApply(); }); }, 30000);   // tononkalo des autres comptes
 
+  window.__sbSession = function () { return { sb: sb, uid: uid, guest: guest }; };   // connexion partagée avec chat.js
+
   window.SyncReady = function (cb) { readyCb = cb; if (readyDone) { readyCb = null; cb(); } else start(); };
 
   // ---------- interface : connexion ----------
