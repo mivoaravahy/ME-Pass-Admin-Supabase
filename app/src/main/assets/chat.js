@@ -10,24 +10,24 @@
     en: { t: "Friends chat", off: "The chat needs an online account. It is not available in guest mode.", wait: "Connecting…",
       sql: "The chat is not activated yet: run supabase_discussion.sql in Supabase.", net: "No connection. Retrying…",
       pick: "Choose the name your friends will see.", name: "Your name (2 to 24 characters)", ok: "Continue", taken: "This name is already taken.", bad: "2 to 24 characters.",
-      none: "No other member yet. They appear here after opening this screen once.", rename: "Change my name", more: "Options",
+      none: "No other member yet. They appear here after opening this screen once.", rename: "Change name", photo: "Change profile photo", nosql: "Run photo_profil.sql in Supabase first.", saved: "Photo updated", back: "Back", badimg: "This image cannot be read.", more: "Options",
       empty: "No message yet. Say hello!", ph: "Write a message", send: "Send", fail: "Not sent. Check your connection.", del: "Delete this message?", cancel: "Cancel" },
     mg: { t: "Resaka namana", off: "Mila kaonty an-tserasera ny resaka. Tsy misy izany amin'ny mode invité.", wait: "Mampifandray…",
       sql: "Mbola tsy velona ny resaka : alefaso ao amin'ny Supabase ny supabase_discussion.sql.", net: "Tsy misy connexion. Andramana indray…",
       pick: "Safidio ny anarana ho hitan'ny namanao.", name: "Anaranao (litera 2 hatramin'ny 24)", ok: "Tohizo", taken: "Efa misy mampiasa io anarana io.", bad: "Litera 2 hatramin'ny 24.",
-      none: "Mbola tsy misy mpikambana hafa. Hiseho eto izy rehefa nanokatra ity pejy ity.", rename: "Ovay ny anarako", more: "Safidy",
+      none: "Mbola tsy misy mpikambana hafa. Hiseho eto izy rehefa nanokatra ity pejy ity.", rename: "Ovay ny anarana", photo: "Ovay ny sary", nosql: "Alefaso aloha ao amin'ny Supabase ny photo_profil.sql.", saved: "Voaova ny sary", back: "Hiverina", badimg: "Tsy voavaky io sary io.", more: "Safidy",
       empty: "Mbola tsy misy hafatra. Miarahaba azy!", ph: "Soraty ny hafatra", send: "Alefaso", fail: "Tsy lasa. Jereo ny connexion.", del: "Fafana ity hafatra ity?", cancel: "Aoka ihany" },
     fr: { t: "Discussion amis", off: "La discussion demande un compte en ligne. Elle n'est pas disponible en mode invité.", wait: "Connexion…",
       sql: "La discussion n'est pas encore activée : exécutez supabase_discussion.sql dans Supabase.", net: "Pas de connexion. Nouvel essai…",
       pick: "Choisissez le nom que vos amis verront.", name: "Votre nom (2 à 24 caractères)", ok: "Continuer", taken: "Ce nom est déjà pris.", bad: "2 à 24 caractères.",
-      none: "Aucun autre membre pour l'instant. Ils apparaissent ici après avoir ouvert cet écran une fois.", rename: "Changer mon nom", more: "Options",
+      none: "Aucun autre membre pour l'instant. Ils apparaissent ici après avoir ouvert cet écran une fois.", rename: "Modifier le nom", photo: "Modifier la photo de profil", nosql: "Exécutez d'abord photo_profil.sql dans Supabase.", saved: "Photo modifiée", back: "Retour", badimg: "Image illisible.", more: "Options",
       empty: "Aucun message. Dites bonjour !", ph: "Écrire un message", send: "Envoyer", fail: "Non envoyé. Vérifiez la connexion.", del: "Supprimer ce message ?", cancel: "Annuler" }
   };
   function T(k) { var lg = typeof prefs === "object" && prefs ? prefs.lg : "fr"; return (L[lg] || L.fr)[k]; }
 
   // état de l'écran (remis à zéro si le compte change)
   var S;
-  function fresh(uid) { return { uid: uid, loaded: false, error: "", me: null, members: [], msgs: [], peer: null, draft: "", editing: false, busy: false, channel: null, sig: "" }; }
+  function fresh(uid) { return { uid: uid, loaded: false, error: "", me: null, members: [], msgs: [], peer: null, draft: "", editing: false, busy: false, channel: null, sig: "", photos: {}, noPhoto: false }; }
   S = fresh(null);
   var timer = null, loading = false, again = false;
 
@@ -52,8 +52,18 @@
     loading = true;
     var st = S;
     try {
-      var p = await ses.sb.from("chat_profiles").select("user_id,name").order("name");
+      var p = await ses.sb.from("chat_profiles").select("user_id,name,photo_at").order("name");
+      st.noPhoto = false;
+      if (p.error && (p.error.code === "42703" || /photo/.test(p.error.message || ""))) {   // colonnes photo pas encore créées
+        st.noPhoto = true;
+        p = await ses.sb.from("chat_profiles").select("user_id,name").order("name");
+      }
       if (p.error) throw p.error;
+      var need = p.data.filter(function (x) { return x.photo_at && (st.photos[x.user_id] || {}).at !== x.photo_at; }).map(function (x) { return x.user_id; });
+      if (need.length) {
+        var f = await ses.sb.from("chat_profiles").select("user_id,photo,photo_at").in("user_id", need);
+        if (!f.error) f.data.forEach(function (x) { st.photos[x.user_id] = { at: x.photo_at, src: x.photo }; });
+      }
       // les 500 derniers messages me concernant (la base ne renvoie que les miens)
       var m = await ses.sb.from("chat_messages").select("id,sender,recipient,body,created_at").order("id", { ascending: false }).limit(500);
       if (m.error) throw m.error;
@@ -92,6 +102,42 @@
     var r = await ses.sb.from("chat_profiles").upsert({ user_id: S.uid, name: name }, { onConflict: "user_id" });
     if (r.error) { if (err) err.textContent = r.error.code === "23505" ? T("taken") : T("fail"); return; }
     S.me = { user_id: S.uid, name: name }; S.editing = false; paint(true); load();
+  }
+  // photo 512x512 : l'image entière tient dans le rond, le tour est rempli par la même image assombrie
+  function square(file) {
+    return new Promise(function (ok, ko) {
+      var url = URL.createObjectURL(file), img = new Image();
+      img.onerror = function () { URL.revokeObjectURL(url); ko(); };
+      img.onload = function () {
+        var c = document.createElement("canvas"); c.width = c.height = 512;
+        var g = c.getContext("2d"), w = img.naturalWidth, h = img.naturalHeight;
+        var big = Math.max(512 / w, 512 / h), fit = 362 / Math.max(w, h);   // 362 = carré inscrit dans le rond
+        if (w === h) fit = 362 / w;
+        g.filter = "blur(18px)";
+        g.drawImage(img, (512 - w * big) / 2, (512 - h * big) / 2, w * big, h * big);
+        g.filter = "none"; g.fillStyle = "rgba(0,0,0,.35)"; g.fillRect(0, 0, 512, 512);
+        g.drawImage(img, (512 - w * fit) / 2, (512 - h * fit) / 2, w * fit, h * fit);
+        URL.revokeObjectURL(url);
+        ok(c.toDataURL("image/jpeg", 0.85));
+      };
+      img.src = url;
+    });
+  }
+  function pickPhoto() {
+    if (S.noPhoto) { toast(T("nosql")); return; }
+    var old = document.getElementById("chFile"); if (old) old.remove();
+    var f = document.createElement("input"); f.type = "file"; f.accept = "image/*"; f.id = "chFile"; f.style.display = "none";
+    f.onchange = async function () {
+      var file = f.files && f.files[0], st = S, ses = session(); f.remove();
+      if (!file || !ses) return;
+      var src;
+      try { src = await square(file); } catch (e) { toast(T("badimg")); return; }
+      var at = new Date().toISOString(), r;
+      try { r = await ses.sb.from("chat_profiles").update({ photo: src, photo_at: at }).eq("user_id", st.uid).select("user_id"); } catch (e) { r = { error: e }; }
+      if (r.error || !r.data.length) { toast(T("fail")); return; }
+      st.photos[st.uid] = { at: at, src: src }; toast(T("saved")); load();
+    };
+    document.body.appendChild(f); f.click();
   }
   async function send() {
     var ses = session(), body = S.draft.trim(), to = S.peer;
@@ -132,10 +178,10 @@
     ".chbtn{height:40px;padding:0 14px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit;font-weight:600}" +
     ".chbtn.pri{background:var(--acc);border-color:var(--acc);color:#fff}" +
     "body.chconv{overflow:hidden}body.chconv #chat{position:fixed;left:0;right:0;bottom:0;z-index:14;display:flex;flex-direction:column}" +
-    "body.chconv .chhd{flex:none;margin:0;padding:8px 16px;border-bottom:1px solid var(--line)}body.chconv #chat>.card{flex:none;margin:8px 16px}" +
+    "body.chconv .top{display:none}body.chconv .chhd{flex:none;margin:0;padding:34px 8px 10px;border-bottom:1px solid var(--line)}body.chconv #chat>.card{flex:none;margin:8px 16px}" +
     ".chlist{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;display:flex;flex-direction:column;gap:6px;padding:12px 16px}.chlist>*{flex:none}" +
-    ".chdots{width:44px;height:44px;border:0;background:none;color:var(--ink);font-size:26px;font-weight:800;padding:0}" +
-    ".chpop{position:absolute;right:0;top:100%;z-index:20;white-space:nowrap;box-shadow:0 10px 28px rgba(0,0,0,.22)}" +
+    ".chdots{width:44px;height:44px;border:0;background:none;color:var(--ink);font-size:26px;font-weight:800;padding:0;flex:none}.chdw{margin-left:auto;position:relative;flex:none}.chdw,.chdw .chdots{height:44px}img.chav{object-fit:cover}" +
+    ".chpop{position:absolute;right:0;top:100%;z-index:20;display:flex;flex-direction:column;gap:4px;padding:6px;background:var(--card);border:1px solid var(--line);border-radius:14px;white-space:nowrap;box-shadow:0 10px 28px rgba(0,0,0,.22)}.chpop .chbtn{border:0;text-align:left}" +
     ".chb{align-self:flex-start;max-width:80%;background:var(--card);border:1px solid var(--line);border-radius:16px 16px 16px 4px;padding:8px 12px;white-space:pre-wrap;overflow-wrap:anywhere}" +
     ".chb.mine{align-self:flex-end;background:var(--acc);border-color:var(--acc);color:#fff;border-radius:16px 16px 4px 16px}" +
     ".chb small{display:block;text-align:right;font-size:11px;opacity:.7}" +
@@ -145,7 +191,11 @@
   document.head.appendChild(css);
 
   function color(s) { var h = 0; for (var i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) % 360; return "hsl(" + h + ",55%,40%)"; }
-  function avatar(m) { return '<i class="chav" style="background:' + color(m.user_id) + '">' + esc(Array.from(m.name)[0].toUpperCase()) + "</i>"; }
+  function avatar(m) {
+    var ph = S.photos[m.user_id];
+    if (ph && /^data:image\//.test(ph.src || "")) return '<img class="chav" alt="" src="' + esc(ph.src) + '">';
+    return '<i class="chav" style="background:' + color(m.user_id) + '">' + esc(Array.from(m.name)[0].toUpperCase()) + "</i>";
+  }
   function when(iso) {
     var d = new Date(iso), p = function (n) { return (n < 10 ? "0" : "") + n; };
     var day = d.toDateString() === new Date().toDateString() ? "" : p(d.getDate()) + "/" + p(d.getMonth() + 1) + " ";
@@ -179,7 +229,7 @@
         }).join("") + "</div>" : card(T("none")));
     }
     var mine = S.msgs.filter(function (m) { return (m.sender === S.uid && m.recipient === peer.user_id) || (m.sender === peer.user_id && m.recipient === S.uid); });
-    return top + '<div class="chhd">' + avatar(peer) + "<strong>" + esc(peer.name) + "</strong></div>" +
+    return top + '<div class="chhd"><button type="button" class="chdots" id="chBk" aria-label="' + esc(T("back")) + '">‹</button>' + avatar(peer) + "<strong>" + esc(peer.name) + '</strong><span class="chdw"></span></div>' +
       '<div class="chlist">' + (mine.length ? mine.map(function (m) {
         var me = m.sender === S.uid;
         return '<div class="chb' + (me ? " mine" : "") + '"' + (me ? ' data-chd="' + Number(m.id) + '"' : "") + ">" + esc(m.body) + "<small>" + when(m.created_at) + "</small></div>";
@@ -217,24 +267,32 @@
   }
   // en conversation : en-tête et profil fixes, seuls les messages défilent
   function layout(box) {
-    var conv = !!box.querySelector("#chForm"), top = document.querySelector(".top");
+    var conv = !!box.querySelector("#chForm");
     document.body.classList.toggle("chconv", conv);
     if (conv) window.scrollTo(0, 0);
-    box.style.top = conv && top ? Math.max(0, top.getBoundingClientRect().bottom) + "px" : "";
+    box.style.top = conv ? "0px" : "";
     dots();
   }
-  function dots() {   // menu ⋮ à droite du titre
-    var h = document.getElementById("chTop"); if (!h) return;
-    if (!S.loaded || !S.me || S.editing) { h.innerHTML = ""; return; }
-    if (h.firstChild) return;
-    h.innerHTML = '<button type="button" class="chdots" aria-label="' + esc(T("more")) + '">⋮</button>';
-    h.firstChild.onclick = function (ev) {
-      ev.stopPropagation();
-      if (closePop()) return;
-      var p = document.createElement("button"); p.type = "button"; p.className = "chbtn chpop"; p.textContent = T("rename");
-      p.onclick = function () { closePop(); S.editing = true; paint(true); var i = document.getElementById("chNm"); if (i) i.focus(); };
-      h.appendChild(p);
-    };
+  function dots() {   // menu ⋮ : dans la barre du haut (liste) et dans l'en-tête de la discussion
+    [document.getElementById("chTop"), document.querySelector("#chat .chdw")].forEach(function (h) {
+      if (!h) return;
+      if (!S.loaded || !S.me || S.editing) { h.innerHTML = ""; return; }
+      if (h.firstChild) return;
+      h.innerHTML = '<button type="button" class="chdots" aria-label="' + esc(T("more")) + '">⋮</button>';
+      h.firstChild.onclick = function (ev) {
+        ev.stopPropagation();
+        if (closePop()) return;
+        var p = document.createElement("div"); p.className = "chpop";
+        function item(label, run) {
+          var x = document.createElement("button"); x.type = "button"; x.className = "chbtn"; x.textContent = label;
+          x.onclick = function (e) { e.stopPropagation(); closePop(); run(); };
+          p.appendChild(x);
+        }
+        item(T("photo"), pickPhoto);
+        item(T("rename"), function () { S.editing = true; paint(true); var i = document.getElementById("chNm"); if (i) i.focus(); });
+        h.appendChild(p);
+      };
+    });
   }
   function closePop() { var p = document.querySelector(".chpop"); if (p) p.remove(); return !!p; }
   document.addEventListener("click", closePop);
@@ -246,6 +304,7 @@
   function bind(box) {
     box.querySelectorAll("[data-chp]").forEach(function (b) { b.onclick = function () { S.peer = b.dataset.chp; S.draft = ""; paint(true); }; });
     box.querySelectorAll("[data-chd]").forEach(function (b) { b.onclick = function () { remove(Number(b.dataset.chd)); }; });
+    var k = box.querySelector("#chBk"); if (k) k.onclick = function () { api.back(); };
     var x = box.querySelector("#chNo"); if (x) x.onclick = function () { api.back(); };
     var f = box.querySelector("#chName"); if (f) f.onsubmit = function (ev) { ev.preventDefault(); saveName(box.querySelector("#chNm").value); };
     var i = box.querySelector("#chIn"); if (i) i.oninput = function () { S.draft = i.value; };
