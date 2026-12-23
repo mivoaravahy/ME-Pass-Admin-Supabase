@@ -7,6 +7,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Color
 import android.graphics.PorterDuff
+import android.graphics.Rect
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -125,6 +126,21 @@ class MainActivity : Activity() {
             )
         )
         setContentView(root)
+        // Plein écran : Android ne réduit pas la page quand le clavier s'affiche, on le fait nous-mêmes
+        // (la barre de message reste ainsi juste au-dessus du clavier, et l'en-tête ne bouge pas)
+        root.viewTreeObserver.addOnGlobalLayoutListener {
+            val visible = Rect()
+            root.getWindowVisibleDisplayFrame(visible)
+            val pos = IntArray(2)
+            root.getLocationOnScreen(pos)
+            val hidden = pos[1] + root.height - visible.bottom
+            val margin = if (hidden > root.height * 0.15) hidden else 0
+            val lp = webView.layoutParams as FrameLayout.LayoutParams
+            if (lp.bottomMargin != margin) {
+                lp.bottomMargin = margin
+                webView.layoutParams = lp
+            }
+        }
 
         // Rappel horaire du check-in (notification hors de l'application) + widget de l'écran d'accueil
         Reminder.ensureChannel(this)
