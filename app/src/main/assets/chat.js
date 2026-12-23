@@ -10,26 +10,26 @@
     en: { t: "Friends chat", off: "The chat needs an online account. It is not available in guest mode.", wait: "Connecting…",
       sql: "The chat is not activated yet: run supabase_discussion.sql in Supabase.", net: "No connection. Retrying…",
       pick: "Choose the name your friends will see.", name: "Your name (2 to 24 characters)", ok: "Continue", taken: "This name is already taken.", bad: "2 to 24 characters.",
-      none: "No other member yet. They appear here after opening this screen once.", rename: "Change name", photo: "Change profile photo", nosql: "Run photo_profil.sql in Supabase first.", saved: "Photo updated", back: "Back", badimg: "This image cannot be read.", more: "Options",
+      none: "No other member yet. They appear here after opening this screen once.", rename: "Change name", photo: "Change profile photo", nosql: "Run discussion_plus.sql in Supabase first.", wipe: "Delete this chat", wipeQ: "Delete this chat from this phone? Once 200 messages have been deleted, they are erased from Supabase, for your friend too.", addph: "Send a photo", vcall: "Voice call", vid: "Video call", ringing: "Calling…", incoming: "Incoming call", live: "Connected", accept: "Answer", hang: "Hang up", mute: "Mute", unmute: "Unmute", busy: "Busy", noans: "No answer", media: "Microphone or camera refused.", saved: "Photo updated", back: "Back", badimg: "This image cannot be read.", more: "Options",
       empty: "No message yet. Say hello!", ph: "Write a message", send: "Send", fail: "Not sent. Check your connection.", del: "Delete this message?", cancel: "Cancel" },
     mg: { t: "Resaka namana", off: "Mila kaonty an-tserasera ny resaka. Tsy misy izany amin'ny mode invité.", wait: "Mampifandray…",
       sql: "Mbola tsy velona ny resaka : alefaso ao amin'ny Supabase ny supabase_discussion.sql.", net: "Tsy misy connexion. Andramana indray…",
       pick: "Safidio ny anarana ho hitan'ny namanao.", name: "Anaranao (litera 2 hatramin'ny 24)", ok: "Tohizo", taken: "Efa misy mampiasa io anarana io.", bad: "Litera 2 hatramin'ny 24.",
-      none: "Mbola tsy misy mpikambana hafa. Hiseho eto izy rehefa nanokatra ity pejy ity.", rename: "Ovay ny anarana", photo: "Ovay ny sary", nosql: "Alefaso aloha ao amin'ny Supabase ny photo_profil.sql.", saved: "Voaova ny sary", back: "Hiverina", badimg: "Tsy voavaky io sary io.", more: "Safidy",
+      none: "Mbola tsy misy mpikambana hafa. Hiseho eto izy rehefa nanokatra ity pejy ity.", rename: "Ovay ny anarana", photo: "Ovay ny sary", nosql: "Alefaso aloha ao amin'ny Supabase ny discussion_plus.sql.", wipe: "Fafana ny resaka", wipeQ: "Fafana amin'ity finday ity ny resaka? Rehefa 200 ny hafatra voafafa dia ho fafana ao amin'ny Supabase, ho an'ny namanao koa.", addph: "Handefa sary", vcall: "Antso feo", vid: "Antso video", ringing: "Miantso…", incoming: "Misy miantso", live: "Mifandray", accept: "Raisina", hang: "Tapahina", mute: "Mangina", unmute: "Miteny", busy: "Sahirana izy", noans: "Tsy namaly", media: "Nolavina ny mikrô na ny kamera.", saved: "Voaova ny sary", back: "Hiverina", badimg: "Tsy voavaky io sary io.", more: "Safidy",
       empty: "Mbola tsy misy hafatra. Miarahaba azy!", ph: "Soraty ny hafatra", send: "Alefaso", fail: "Tsy lasa. Jereo ny connexion.", del: "Fafana ity hafatra ity?", cancel: "Aoka ihany" },
     fr: { t: "Discussion amis", off: "La discussion demande un compte en ligne. Elle n'est pas disponible en mode invité.", wait: "Connexion…",
       sql: "La discussion n'est pas encore activée : exécutez supabase_discussion.sql dans Supabase.", net: "Pas de connexion. Nouvel essai…",
       pick: "Choisissez le nom que vos amis verront.", name: "Votre nom (2 à 24 caractères)", ok: "Continuer", taken: "Ce nom est déjà pris.", bad: "2 à 24 caractères.",
-      none: "Aucun autre membre pour l'instant. Ils apparaissent ici après avoir ouvert cet écran une fois.", rename: "Modifier le nom", photo: "Modifier la photo de profil", nosql: "Exécutez d'abord photo_profil.sql dans Supabase.", saved: "Photo modifiée", back: "Retour", badimg: "Image illisible.", more: "Options",
+      none: "Aucun autre membre pour l'instant. Ils apparaissent ici après avoir ouvert cet écran une fois.", rename: "Modifier le nom", photo: "Modifier la photo de profil", nosql: "Exécutez d'abord discussion_plus.sql dans Supabase.", wipe: "Supprimer la discussion", wipeQ: "Supprimer cette discussion de ce téléphone ? Une fois 200 messages supprimés, ils sont effacés de Supabase, aussi pour votre ami.", addph: "Envoyer une photo", vcall: "Appel vocal", vid: "Appel vidéo", ringing: "Appel en cours…", incoming: "Appel entrant", live: "En communication", accept: "Répondre", hang: "Raccrocher", mute: "Couper le micro", unmute: "Activer le micro", busy: "Occupé", noans: "Pas de réponse", media: "Micro ou caméra refusé.", saved: "Photo modifiée", back: "Retour", badimg: "Image illisible.", more: "Options",
       empty: "Aucun message. Dites bonjour !", ph: "Écrire un message", send: "Envoyer", fail: "Non envoyé. Vérifiez la connexion.", del: "Supprimer ce message ?", cancel: "Annuler" }
   };
   function T(k) { var lg = typeof prefs === "object" && prefs ? prefs.lg : "fr"; return (L[lg] || L.fr)[k]; }
 
   // état de l'écran (remis à zéro si le compte change)
   var S;
-  function fresh(uid) { return { uid: uid, loaded: false, error: "", me: null, members: [], msgs: [], peer: null, draft: "", editing: false, busy: false, channel: null, sig: "", photos: {}, noPhoto: false }; }
+  function fresh(uid) { return { uid: uid, loaded: false, error: "", me: null, members: [], msgs: [], peer: null, draft: "", editing: false, busy: false, channel: null, sig: "", photos: {}, noPhoto: false, pics: {}, admin: false }; }
   S = fresh(null);
-  var timer = null, loading = false, again = false;
+  var timer = null, loading = false, again = false, PIC = "📷 Photo";
 
   function session() { return window.__sbSession ? window.__sbSession() : null; }
   function visible() { return typeof view !== "undefined" && view === "chat" && current === null; }
@@ -70,6 +70,14 @@
       st.members = p.data.filter(function (x) { return x.user_id !== st.uid; });
       st.me = p.data.filter(function (x) { return x.user_id === st.uid; })[0] || null;
       st.msgs = m.data.slice().reverse();
+      var au = await ses.sb.auth.getSession(), mail = String(au.data.session && au.data.session.user.email || "").toLowerCase();
+      st.admin = typeof entries !== "undefined" && entries.some(function (e) { return e.role === "admin" && mail && String(e.email || "").trim().toLowerCase() === mail; });
+      var cut = hidden()[st.peer] || 0;
+      var want = st.msgs.filter(function (x) { return x.body === PIC && !st.pics[x.id] && x.id > cut && st.peer && (x.sender === st.peer || x.recipient === st.peer); }).map(function (x) { return x.id; }).slice(-30);
+      if (want.length) {
+        var im = await ses.sb.from("chat_images").select("message_id,data").in("message_id", want);
+        if (!im.error) im.data.forEach(function (x) { st.pics[x.message_id] = x.data; });
+      }
       st.loaded = true; st.error = "";
     } catch (e) { st.error = errKind(e); }
     loading = false;
@@ -125,18 +133,58 @@
   }
   function pickPhoto() {
     if (S.noPhoto) { toast(T("nosql")); return; }
-    var old = document.getElementById("chFile"); if (old) old.remove();
-    var f = document.createElement("input"); f.type = "file"; f.accept = "image/*"; f.id = "chFile"; f.style.display = "none";
-    f.onchange = async function () {
-      var file = f.files && f.files[0], st = S, ses = session(); f.remove();
-      if (!file || !ses) return;
+    pickFile(async function (file) {
+      var st = S, ses = session(); if (!ses) return;
       var src;
       try { src = await square(file); } catch (e) { toast(T("badimg")); return; }
       var at = new Date().toISOString(), r;
       try { r = await ses.sb.from("chat_profiles").update({ photo: src, photo_at: at }).eq("user_id", st.uid).select("user_id"); } catch (e) { r = { error: e }; }
       if (r.error || !r.data.length) { toast(T("fail")); return; }
       st.photos[st.uid] = { at: at, src: src }; toast(T("saved")); load();
-    };
+    });
+  }
+  function hideKey() { return "chat.hide." + S.uid; }
+  function hidden() { try { return JSON.parse(localStorage.getItem(hideKey()) || "{}") || {}; } catch (e) { return {}; } }
+  function wipe() {
+    var peer = S.peer;
+    ask(T("wipeQ"), async function () {
+      var ses = session(), upto = 0; if (!ses || !peer) return;
+      S.msgs.forEach(function (m) { if ((m.sender === peer || m.recipient === peer) && m.id > upto) upto = m.id; });
+      if (!upto) return;
+      var h = hidden(); h[peer] = upto;
+      try { localStorage.setItem(hideKey(), JSON.stringify(h)); } catch (e) { toast(T("fail")); return; }
+      paint(true);
+      var r = await ses.sb.rpc("chat_purge", { peer_id: peer, upto: upto });   // le serveur n'efface qu'à partir de 200
+      if (r.error) toast(T("nosql")); else load();
+    });
+  }
+  async function sendPhoto(file) {
+    var st = S, ses = session(), to = st.peer; if (!ses || !to) return;
+    var src;
+    try { src = await shrink(file); } catch (e) { toast(T("badimg")); return; }
+    var m = await ses.sb.from("chat_messages").insert({ sender: st.uid, recipient: to, body: PIC }).select("id").single();
+    if (m.error) { toast(T("fail")); return; }
+    var r = await ses.sb.from("chat_images").insert({ message_id: m.data.id, data: src });
+    if (r.error) { await ses.sb.from("chat_messages").delete().eq("id", m.data.id); toast(T("nosql")); return; }
+    st.pics[m.data.id] = src; load();
+  }
+  function shrink(file) {   // photo envoyée : 1024 px au plus
+    return new Promise(function (ok, ko) {
+      var url = URL.createObjectURL(file), img = new Image();
+      img.onerror = function () { URL.revokeObjectURL(url); ko(); };
+      img.onload = function () {
+        var k = Math.min(1, 1024 / Math.max(img.naturalWidth, img.naturalHeight)), c = document.createElement("canvas");
+        c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
+        c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+        URL.revokeObjectURL(url); ok(c.toDataURL("image/jpeg", 0.75));
+      };
+      img.src = url;
+    });
+  }
+  function pickFile(run) {
+    var old = document.getElementById("chFile"); if (old) old.remove();
+    var f = document.createElement("input"); f.type = "file"; f.accept = "image/*"; f.id = "chFile"; f.style.display = "none";
+    f.onchange = function () { var file = f.files && f.files[0]; f.remove(); if (file) run(file); };
     document.body.appendChild(f); f.click();
   }
   async function send() {
@@ -150,19 +198,21 @@
     if (S.draft.trim() === body) { S.draft = ""; var i = document.getElementById("chIn"); if (i) i.value = ""; }
     load();
   }
-  function remove(id) {   // fenêtre propre à la page : window.confirm ne s'affiche pas dans l'application Android
+  function remove(id) {
+    ask(T("del"), async function () {
+      var ses = session(); if (!ses) return;
+      var r = await ses.sb.from("chat_messages").delete().eq("id", id);
+      if (r.error) toast(T("fail")); else load();
+    });
+  }
+  function ask(text, run) {   // fenêtre propre à la page : window.confirm ne s'affiche pas dans l'application Android
     var d = document.createElement("dialog");
-    d.innerHTML = '<p>' + esc(T("del")) + '</p><div style="display:flex;gap:8px;justify-content:flex-end"><button type="button" class="chbtn">' + esc(T("cancel")) + '</button><button type="button" class="chbtn pri">OK</button></div>';
+    d.innerHTML = '<p>' + esc(text) + '</p><div style="display:flex;gap:8px;justify-content:flex-end"><button type="button" class="chbtn">' + esc(T("cancel")) + '</button><button type="button" class="chbtn pri">OK</button></div>';
     document.body.appendChild(d);
     var btn = d.querySelectorAll("button");
     d.onclose = function () { d.remove(); };
     btn[0].onclick = function () { d.close(); };
-    btn[1].onclick = async function () {
-      d.close();
-      var ses = session(); if (!ses) return;
-      var r = await ses.sb.from("chat_messages").delete().eq("id", id);
-      if (r.error) toast(T("fail")); else load();
-    };
+    btn[1].onclick = function () { d.close(); run(); };
     d.showModal();
   }
 
@@ -180,7 +230,7 @@
     "body.chconv{overflow:hidden}body.chconv #chat{position:fixed;left:0;right:0;bottom:0;z-index:14;display:flex;flex-direction:column}" +
     "body.chconv .top{display:none}body.chconv .chhd{flex:none;margin:0;padding:34px 8px 10px;border-bottom:1px solid var(--line)}body.chconv #chat>.card{flex:none;margin:8px 16px}" +
     ".chlist{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;display:flex;flex-direction:column;gap:6px;padding:12px 16px}.chlist>*{flex:none}" +
-    ".chdots{width:44px;height:44px;border:0;background:none;color:var(--ink);font-size:26px;font-weight:800;padding:0;flex:none}.chdw{margin-left:auto;position:relative;flex:none}.chdw,.chdw .chdots{height:44px}img.chav{object-fit:cover}" +
+    ".chdots{width:44px;height:44px;border:0;background:none;color:var(--ink);font-size:26px;font-weight:800;padding:0;flex:none}.chacts{margin-left:auto;display:flex;align-items:center;flex:none}.chdw{position:relative;flex:none}.chico{width:42px;height:44px;border:0;background:none;color:var(--ink);padding:9px 8px}.chico svg{width:100%;height:100%;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.chhd strong{min-width:0}.chpic{display:block;max-width:100%;max-height:260px;border-radius:10px}.chbar .chadd{width:44px;flex:none;padding:0;font-size:24px}#chCall{position:fixed;inset:0;z-index:10000;background:#08121f;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:12px;padding:40px 16px 32px;text-align:center}#chCall .far{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}#chCall .near{position:absolute;right:12px;top:44px;width:28%;border-radius:12px}#chCall div{position:relative;text-shadow:0 1px 4px #000}#chCall .acts{display:flex;gap:12px}#chCall button{height:52px;padding:0 20px;border:0;border-radius:26px;background:#2b3b52;color:#fff;font:600 16px system-ui}#chCall .no{background:#d33b35}#chCall .yes{background:#1f9d5c}.chdw,.chdw .chdots{height:44px}img.chav{object-fit:cover}" +
     ".chpop{position:absolute;right:0;top:100%;z-index:20;display:flex;flex-direction:column;gap:4px;padding:6px;background:var(--card);border:1px solid var(--line);border-radius:14px;white-space:nowrap;box-shadow:0 10px 28px rgba(0,0,0,.22)}.chpop .chbtn{border:0;text-align:left}" +
     ".chb{align-self:flex-start;max-width:80%;background:var(--card);border:1px solid var(--line);border-radius:16px 16px 16px 4px;padding:8px 12px;white-space:pre-wrap;overflow-wrap:anywhere}" +
     ".chb.mine{align-self:flex-end;background:var(--acc);border-color:var(--acc);color:#fff;border-radius:16px 16px 4px 16px}" +
@@ -228,13 +278,14 @@
           return '<button type="button" class="chm" data-chp="' + esc(m.user_id) + '">' + avatar(m) + "<span>" + esc(m.name) + "</span>" + (unread[m.user_id] ? "<b>" + unread[m.user_id] + "</b>" : "") + "</button>";
         }).join("") + "</div>" : card(T("none")));
     }
-    var mine = S.msgs.filter(function (m) { return (m.sender === S.uid && m.recipient === peer.user_id) || (m.sender === peer.user_id && m.recipient === S.uid); });
-    return top + '<div class="chhd"><button type="button" class="chdots" id="chBk" aria-label="' + esc(T("back")) + '">‹</button>' + avatar(peer) + "<strong>" + esc(peer.name) + '</strong><span class="chdw"></span></div>' +
+    var cut = hidden()[peer.user_id] || 0;
+    var mine = S.msgs.filter(function (m) { return m.id > cut && ((m.sender === S.uid && m.recipient === peer.user_id) || (m.sender === peer.user_id && m.recipient === S.uid)); });
+    return top + '<div class="chhd"><button type="button" class="chdots" id="chBk" aria-label="' + esc(T("back")) + '">‹</button>' + avatar(peer) + "<strong>" + esc(peer.name) + '</strong><span class="chacts"><button type="button" class="chico" id="chVoice" aria-label="' + esc(T("vcall")) + '">' + ICON.tel + '</button><button type="button" class="chico" id="chVideo" aria-label="' + esc(T("vid")) + '">' + ICON.cam + '</button><span class="chdw"></span></span></div>' +
       '<div class="chlist">' + (mine.length ? mine.map(function (m) {
         var me = m.sender === S.uid;
-        return '<div class="chb' + (me ? " mine" : "") + '"' + (me ? ' data-chd="' + Number(m.id) + '"' : "") + ">" + esc(m.body) + "<small>" + when(m.created_at) + "</small></div>";
+        return '<div class="chb' + (me ? " mine" : "") + '"' + (me ? ' data-chd="' + Number(m.id) + '"' : "") + ">" + (m.body === PIC && /^data:image\//.test(S.pics[m.id] || "") ? '<img class="chpic" alt="" src="' + esc(S.pics[m.id]) + '">' : esc(m.body)) + "<small>" + when(m.created_at) + "</small></div>";
       }).join("") : card(T("empty"))) + "</div>" +
-      '<form class="chbar" id="chForm"><input class="chin" id="chIn" maxlength="2000" autocomplete="off" placeholder="' + esc(T("ph")) + '"><button class="chbtn pri" type="submit">' + esc(T("send")) + "</button></form>";
+      '<form class="chbar" id="chForm"><button type="button" class="chbtn chadd" id="chAdd" aria-label="' + esc(T("addph")) + '">+</button><input class="chin" id="chIn" maxlength="2000" autocomplete="off" placeholder="' + esc(T("ph")) + '"><button class="chbtn pri" type="submit">' + esc(T("send")) + "</button></form>";
   }
 
   // redessine seulement la zone de discussion, et seulement si elle a changé (le clavier reste ouvert)
@@ -288,8 +339,11 @@
           x.onclick = function (e) { e.stopPropagation(); closePop(); run(); };
           p.appendChild(x);
         }
-        item(T("photo"), pickPhoto);
-        item(T("rename"), function () { S.editing = true; paint(true); var i = document.getElementById("chNm"); if (i) i.focus(); });
+        if (h.id !== "chTop") item(T("wipe"), wipe);
+        else {
+          if (S.admin) item(T("photo"), pickPhoto);
+          item(T("rename"), function () { S.editing = true; paint(true); var i = document.getElementById("chNm"); if (i) i.focus(); });
+        }
         h.appendChild(p);
       };
     });
@@ -304,6 +358,9 @@
   function bind(box) {
     box.querySelectorAll("[data-chp]").forEach(function (b) { b.onclick = function () { S.peer = b.dataset.chp; S.draft = ""; paint(true); }; });
     box.querySelectorAll("[data-chd]").forEach(function (b) { b.onclick = function () { remove(Number(b.dataset.chd)); }; });
+    var a = box.querySelector("#chAdd"); if (a) a.onclick = function () { pickFile(sendPhoto); };
+    var v = box.querySelector("#chVoice"); if (v) v.onclick = function () { startCall(false); };
+    var w = box.querySelector("#chVideo"); if (w) w.onclick = function () { startCall(true); };
     var k = box.querySelector("#chBk"); if (k) k.onclick = function () { api.back(); };
     var x = box.querySelector("#chNo"); if (x) x.onclick = function () { api.back(); };
     var f = box.querySelector("#chName"); if (f) f.onsubmit = function (ev) { ev.preventDefault(); saveName(box.querySelector("#chNm").value); };
@@ -311,6 +368,112 @@
     var s = box.querySelector("#chForm"); if (s) s.onsubmit = function (ev) { ev.preventDefault(); send(); };
     var b = box.querySelector("#chForm button"); if (b) b.onpointerdown = function (ev) { ev.preventDefault(); };   // ne ferme pas le clavier
   }
+
+  // ---------- appels vocaux et vidéo (WebRTC, signalisation par Supabase) ----------
+  var ICON = {
+    tel: '<svg viewBox="0 0 24 24"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.100 4.2 2 2 0 0 1 4.100 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.900.7 2.800a2 2 0 0 1-.5 2.100L8.100 9.900a16 16 0 0 0 6 6l1.300-1.300a2 2 0 0 1 2.100-.4c.9.3 1.800.6 2.800.7a2 2 0 0 1 1.700 2z"/></svg>',
+    cam: '<svg viewBox="0 0 24 24"><polygon points="23 7 16 12 23 17 23 7"/><rect x="1" y="5" width="15" height="14" rx="2"/></svg>'
+  };
+  var call = null, inbox = null, inboxUid = null;
+  function signal(to, msg) {
+    var ses = session(); if (!ses) return;
+    var ch = ses.sb.channel("call_" + to);
+    ch.subscribe(async function (st) {
+      if (st !== "SUBSCRIBED") return;
+      await ch.send({ type: "broadcast", event: "s", payload: msg });
+      ses.sb.removeChannel(ch);
+    });
+  }
+  function screen(status) {
+    var d = document.getElementById("chCall");
+    if (!d) {
+      d = document.createElement("div"); d.id = "chCall";
+      d.innerHTML = '<video class="far" autoplay playsinline></video><video class="near" autoplay playsinline muted></video><div><h2></h2><p></p></div><div class="acts"></div>';
+      document.body.appendChild(d);
+    }
+    d.querySelector("h2").textContent = call.name; d.querySelector("p").textContent = T(status);
+    var acts = d.querySelector(".acts"); acts.innerHTML = "";
+    function btn(key, cls, run) { var b = document.createElement("button"); b.type = "button"; b.className = cls; b.textContent = T(key); b.onclick = run; acts.appendChild(b); }
+    if (status === "incoming") btn("accept", "yes", accept);
+    if (status === "live") btn(call.muted ? "unmute" : "mute", "", function () {
+      call.muted = !call.muted; call.stream.getAudioTracks().forEach(function (t) { t.enabled = !call.muted; }); screen("live");
+    });
+    btn("hang", "no", function () { end(true); });
+  }
+  function end(tell, why) {
+    var c = call; if (!c) return; call = null;
+    clearTimeout(c.timer);
+    if (tell) signal(c.peer, { t: "bye", from: S.uid || inboxUid, id: c.id });
+    if (c.stream) c.stream.getTracks().forEach(function (t) { t.stop(); });
+    if (c.pc) c.pc.close();
+    var d = document.getElementById("chCall"); if (d) d.remove();
+    if (why) toast(T(why));
+  }
+  async function connect(c) {   // micro / caméra + connexion
+    c.stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: c.video ? { facingMode: "user" } : false });
+    if (call !== c) { c.stream.getTracks().forEach(function (t) { t.stop(); }); throw 0; }
+    var pc = c.pc = new RTCPeerConnection({ iceServers: [{ urls: "stun:stun.l.google.com:19302" }] });
+    c.stream.getTracks().forEach(function (t) { pc.addTrack(t, c.stream); });
+    pc.ontrack = function (ev) { var v = document.querySelector("#chCall .far"); if (v) v.srcObject = ev.streams[0]; };
+    pc.onconnectionstatechange = function () { if (call === c && pc.connectionState === "failed") end(true, "fail"); };
+    var near = document.querySelector("#chCall .near"); if (near && c.video) near.srcObject = c.stream;
+  }
+  function gathered(pc) {   // on attend les adresses avant d'envoyer la description
+    return new Promise(function (ok) {
+      if (pc.iceGatheringState === "complete") return ok();
+      pc.addEventListener("icegatheringstatechange", function () { if (pc.iceGatheringState === "complete") ok(); });
+      setTimeout(ok, 3000);
+    });
+  }
+  async function startCall(video) {
+    var peer = S.members.filter(function (x) { return x.user_id === S.peer; })[0];
+    if (call || !peer || !S.me) return;
+    listen();
+    var c = call = { id: String(Date.now()), peer: peer.user_id, name: peer.name, video: video };
+    screen("ringing");
+    try {
+      await connect(c);
+      await c.pc.setLocalDescription(await c.pc.createOffer()); await gathered(c.pc);
+      if (call !== c) return;
+      signal(c.peer, { t: "offer", id: c.id, from: S.uid, name: S.me.name, video: video, sdp: c.pc.localDescription.sdp });
+      c.timer = setTimeout(function () { if (call === c) end(true, "noans"); }, 40000);
+    } catch (e) { if (call === c) end(false, "media"); }
+  }
+  async function accept() {
+    var c = call; if (!c || c.answering) return; c.answering = true;
+    clearTimeout(c.timer);
+    try {
+      await connect(c);
+      await c.pc.setRemoteDescription({ type: "offer", sdp: c.offer });
+      await c.pc.setLocalDescription(await c.pc.createAnswer()); await gathered(c.pc);
+      if (call !== c) return;
+      signal(c.peer, { t: "answer", id: c.id, from: inboxUid, sdp: c.pc.localDescription.sdp });
+      screen("live");
+    } catch (e) { if (call === c) end(true, "media"); }
+  }
+  function receive(p) {
+    if (!p || !p.from) return;
+    if (p.t === "offer") {
+      if (call) { signal(p.from, { t: "busy", id: p.id, from: inboxUid }); return; }
+      var c = call = { id: p.id, peer: p.from, name: String(p.name || "?").slice(0, 24), video: !!p.video, offer: p.sdp };
+      screen("incoming");
+      if (navigator.vibrate) navigator.vibrate([600, 300, 600, 300, 600]);
+      c.timer = setTimeout(function () { if (call === c) end(false); }, 40000);
+      return;
+    }
+    if (!call || p.id !== call.id || p.from !== call.peer) return;
+    if (p.t === "answer" && call.pc) { clearTimeout(call.timer); call.pc.setRemoteDescription({ type: "answer", sdp: p.sdp }); screen("live"); }
+    else if (p.t === "busy") end(false, "busy");
+    else if (p.t === "bye") end(false);
+  }
+  function listen() {   // à l'écoute des appels tant que l'application est ouverte
+    var ses = session(), uid = ses && !ses.guest && ses.uid || null;
+    if (uid === inboxUid) return;
+    if (inbox && ses) { try { ses.sb.removeChannel(inbox); } catch (e) {} }
+    inbox = null; inboxUid = uid;
+    if (uid) inbox = ses.sb.channel("call_" + uid).on("broadcast", { event: "s" }, function (m) { receive(m.payload); }).subscribe();
+  }
+  setInterval(listen, 3000);
 
   var api = window.__chat = {
     title: function () { return T("t"); },
