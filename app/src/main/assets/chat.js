@@ -234,6 +234,7 @@
     ".chpop{position:absolute;right:0;top:100%;z-index:20;display:flex;flex-direction:column;gap:4px;padding:6px;background:var(--card);border:1px solid var(--line);border-radius:14px;white-space:nowrap;box-shadow:0 10px 28px rgba(0,0,0,.22)}.chpop .chbtn{border:0;text-align:left}" +
     ".chb{align-self:flex-start;max-width:80%;background:var(--card);border:1px solid var(--line);border-radius:16px 16px 16px 4px;padding:8px 12px;white-space:pre-wrap;overflow-wrap:anywhere}" +
     ".chb.mine{align-self:flex-end;background:var(--acc);border-color:var(--acc);color:#fff;border-radius:16px 16px 4px 16px}" +
+    ".chb{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}.chpic{pointer-events:none}" +
     ".chb small{display:block;text-align:right;font-size:11px;opacity:.7}" +
     ".chbar{flex:none;display:flex;gap:8px;padding:8px 12px 10px;background:var(--bg);border-top:1px solid var(--line)}" +
     ".chin{flex:1;min-width:0;box-sizing:border-box;height:44px;padding:0 14px;border-radius:22px;border:1px solid var(--line);background:var(--fld);color:var(--ink);font:inherit;font-size:16px;-webkit-user-select:text;user-select:text}" +
@@ -355,9 +356,23 @@
     if (!l) return;
     layout(box); l.scrollTop = l.scrollHeight;
   });
+  function hold(el, run) {   // appui maintenu 2 secondes ; un simple clic ne fait rien
+    el.oncontextmenu = function (ev) { ev.preventDefault(); };
+    el.onpointerdown = function (ev) {
+      if (ev.button > 0) return;
+      var x = ev.clientX, y = ev.clientY;
+      var t = setTimeout(function () { stop(); run(); }, 2000);
+      function stop() {
+        clearTimeout(t);
+        window.removeEventListener("pointerup", stop); window.removeEventListener("pointercancel", stop); window.removeEventListener("pointermove", move);
+      }
+      function move(e) { if (Math.abs(e.clientX - x) > 10 || Math.abs(e.clientY - y) > 10) stop(); }   // on fait défiler
+      window.addEventListener("pointerup", stop); window.addEventListener("pointercancel", stop); window.addEventListener("pointermove", move);
+    };
+  }
   function bind(box) {
     box.querySelectorAll("[data-chp]").forEach(function (b) { b.onclick = function () { S.peer = b.dataset.chp; S.draft = ""; paint(true); }; });
-    box.querySelectorAll("[data-chd]").forEach(function (b) { b.onclick = function () { remove(Number(b.dataset.chd)); }; });
+    box.querySelectorAll("[data-chd]").forEach(function (b) { hold(b, function () { remove(Number(b.dataset.chd)); }); });
     var a = box.querySelector("#chAdd"); if (a) a.onclick = function () { pickFile(sendPhoto); };
     var v = box.querySelector("#chVoice"); if (v) v.onclick = function () { startCall(false); };
     var w = box.querySelector("#chVideo"); if (w) w.onclick = function () { startCall(true); };
