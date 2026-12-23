@@ -3,6 +3,7 @@ package mg.mivoara.mepassadmin
 import android.Manifest
 import android.app.Activity
 import android.content.ActivityNotFoundException
+import android.content.ContentValues
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Color
@@ -13,6 +14,8 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.provider.MediaStore
+import android.util.Base64
 import android.view.View
 import android.view.ViewGroup
 import android.webkit.JavascriptInterface
@@ -24,6 +27,7 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.FrameLayout
 import android.widget.ImageView
+import android.widget.Toast
 
 class MainActivity : Activity() {
     private lateinit var webView: WebView
@@ -80,6 +84,8 @@ class MainActivity : Activity() {
         webView.addJavascriptInterface(BarBridge(), "AndroidBar")
         // Empreinte digitale du téléphone (ouvre l'application sans rien afficher à l'écran)
         webView.addJavascriptInterface(BioBridge(this, webView), "AndroidBio")
+        // Enregistrement d'une photo reçue : AndroidFile.saveImage("data:image/jpeg;base64,...")
+        webView.addJavascriptInterface(FileBridge(), "AndroidFile")
         webView.webChromeClient = object : WebChromeClient() {
             // Appels vocaux et vidéo : la page demande le micro / la caméra
             override fun onPermissionRequest(request: PermissionRequest) {
@@ -174,6 +180,49 @@ class MainActivity : Activity() {
         } else {
             webView.restoreState(savedInstanceState)
             splash.visibility = View.GONE
+        }
+    }
+
+    // Photo en attente du choix de l'emplacement (Android 9 et plus ancien)
+    private var pendingImage: ByteArray? = null
+
+    inner class FileBridge {
+        @JavascriptInterface
+        fun saveImage(dataUrl: String) {
+            val bytes = try {
+                Base64.decode(dataUrl.substringAfter("base64,"), Base64.DEFAULT)
+            } catch (e: IllegalArgumentException) { showSaved(false); return }
+            val name = "discussion_" + System.currentTimeMillis() + ".jpg"
+            if (Build.VERSION.SDK_INT >= 29) {
+                // Galerie, dossier Pictures/ME Pass : aucune autorisation nécessaire
+                val values = ContentValues().apply {
+                    put(MediaStore.Images.Media.DISPLAY_NAME, name)
+                    put(MediaStore.Images.Media.MIME_TYPE, "image/jpeg")
+                    put(MediaStore.Images.Media.RELATIVE_PATH, "Pictures/ME Pass")
+                }
+                val uri = contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
+                val ok = uri != null && writeImage(uri, bytes)
+                if (!ok && uri != null) contentResolver.delete(uri, null, null)
+                showSaved(ok)
+            } else runOnUiThread {
+                pendingImage = bytes
+                val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+                    addCategory(Intent.CATEGORY_OPENABLE)
+                    type = "image/jpeg"
+                    putExtra(Intent.EXTRA_TITLE, name)
+                }
+                try { startActivityForResult(intent, REQ_SAVE) } catch (e: ActivityNotFoundException) { showSaved(false) }
+            }
+        }
+    }
+
+    private fun writeImage(uri: Uri, bytes: ByteArray): Boolean = try {
+        contentResolver.openOutputStream(uri)?.use { it.write(bytes); true } ?: false
+    } catch (e: Exception) { false }
+
+    private fun showSaved(ok: Boolean) {
+        runOnUiThread {
+            Toast.makeText(this, if (ok) "Photo enregistrée" else "Enregistrement impossible", Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -272,6 +321,13 @@ class MainActivity : Activity() {
             filePathCallback = null
             return
         }
+        if (requestCode == REQ_SAVE) {
+            val bytes = pendingImage
+            val uri = data?.data
+            pendingImage = null
+            if (resultCode == RESULT_OK && bytes != null && uri != null) showSaved(writeImage(uri, bytes))
+            return
+        }
         super.onActivityResult(requestCode, resultCode, data)
     }
 
@@ -295,6 +351,7 @@ class MainActivity : Activity() {
         private const val REQ_FILE = 1001
         private const val REQ_NOTIF = 1002
         private const val REQ_MEDIA = 1003
+        private const val REQ_SAVE = 1004
         private const val SPLASH_MS = 2200L   // durée d'affichage de l'image de démarrage
     }
 }
