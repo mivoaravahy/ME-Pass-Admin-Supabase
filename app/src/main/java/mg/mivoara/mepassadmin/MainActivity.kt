@@ -16,6 +16,7 @@ import android.os.Looper
 import android.view.View
 import android.view.ViewGroup
 import android.webkit.JavascriptInterface
+import android.webkit.PermissionRequest
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
@@ -30,6 +31,9 @@ class MainActivity : Activity() {
 
     // Callback en attente du choix de fichier (photo) demandé par la page web
     private var filePathCallback: ValueCallback<Array<Uri>>? = null
+
+    // Demande micro / caméra de la page (appels) en attente de la réponse de l'utilisateur
+    private var webPermission: PermissionRequest? = null
 
     @Suppress("SetJavaScriptEnabled", "DEPRECATION")
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -47,7 +51,10 @@ class MainActivity : Activity() {
         webView.settings.allowFileAccess = true
         // Permet à la page (file:///android_asset/index.html) de lire tononkalo.json placé à côté
         webView.settings.allowFileAccessFromFileURLs = true
-        webView.settings.allowContentAccess = false
+        // Nécessaire pour lire la photo choisie dans la galerie (adresse content://)
+        webView.settings.allowContentAccess = true
+        // La voix de l'ami doit s'entendre dès qu'il répond, sans toucher l'écran
+        webView.settings.mediaPlaybackRequiresUserGesture = false
         // Zoom désactivé (pincement, boutons) et taille du texte fixe
         webView.settings.setSupportZoom(false)
         webView.settings.builtInZoomControls = false
@@ -74,6 +81,15 @@ class MainActivity : Activity() {
         // Empreinte digitale du téléphone (ouvre l'application sans rien afficher à l'écran)
         webView.addJavascriptInterface(BioBridge(this, webView), "AndroidBio")
         webView.webChromeClient = object : WebChromeClient() {
+            // Appels vocaux et vidéo : la page demande le micro / la caméra
+            override fun onPermissionRequest(request: PermissionRequest) {
+                runOnUiThread { askMedia(request) }
+            }
+
+            override fun onPermissionRequestCanceled(request: PermissionRequest) {
+                if (webPermission == request) webPermission = null
+            }
+
             // Sans cette méthode, <input type="file"> ne fait rien dans une WebView
             override fun onShowFileChooser(
                 view: WebView?,
@@ -159,6 +175,36 @@ class MainActivity : Activity() {
             webView.restoreState(savedInstanceState)
             splash.visibility = View.GONE
         }
+    }
+
+    private fun androidPermissions(request: PermissionRequest): List<String> {
+        val list = mutableListOf<String>()
+        if (PermissionRequest.RESOURCE_AUDIO_CAPTURE in request.resources) list.add(Manifest.permission.RECORD_AUDIO)
+        if (PermissionRequest.RESOURCE_VIDEO_CAPTURE in request.resources) list.add(Manifest.permission.CAMERA)
+        return list
+    }
+
+    private fun askMedia(request: PermissionRequest) {
+        val needed = androidPermissions(request)
+        // Seule la page de l'application (file://) peut utiliser le micro et la caméra
+        if (needed.isEmpty() || request.origin.scheme != "file") { request.deny(); return }
+        val missing = if (Build.VERSION.SDK_INT >= 23)
+            needed.filter { checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED }
+        else emptyList()
+        if (missing.isEmpty()) { request.grant(request.resources); return }
+        webPermission?.deny()
+        webPermission = request
+        requestPermissions(missing.toTypedArray(), REQ_MEDIA)
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode != REQ_MEDIA || Build.VERSION.SDK_INT < 23) return
+        val request = webPermission ?: return
+        webPermission = null
+        if (androidPermissions(request).all { checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED })
+            request.grant(request.resources)
+        else request.deny()
     }
 
     // Appelé depuis la page : AndroidBar.setBarColor("#06122a")
@@ -248,6 +294,7 @@ class MainActivity : Activity() {
     companion object {
         private const val REQ_FILE = 1001
         private const val REQ_NOTIF = 1002
+        private const val REQ_MEDIA = 1003
         private const val SPLASH_MS = 2200L   // durée d'affichage de l'image de démarrage
     }
 }
