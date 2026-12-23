@@ -230,7 +230,7 @@
     "body.chconv{overflow:hidden}body.chconv #chat{position:fixed;left:0;right:0;bottom:0;z-index:14;display:flex;flex-direction:column}" +
     "body.chconv .top{display:none}body.chconv .chhd{flex:none;margin:0;padding:34px 8px 10px;border-bottom:1px solid var(--line)}body.chconv #chat>.card{flex:none;margin:8px 16px}" +
     ".chlist{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;display:flex;flex-direction:column;gap:6px;padding:12px 16px}.chlist>*{flex:none}" +
-    ".chdots{width:44px;height:44px;border:0;background:none;color:var(--ink);font-size:26px;font-weight:800;padding:0;flex:none}.chacts{margin-left:auto;display:flex;align-items:center;flex:none}.chdw{position:relative;flex:none}.chico{width:42px;height:44px;border:0;background:none;color:var(--ink);padding:9px 8px}.chico svg{width:100%;height:100%;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.chhd strong{min-width:0}.chpic{display:block;max-width:100%;max-height:260px;border-radius:10px}.chbar .chadd{width:44px;flex:none;padding:0;font-size:24px}#chCall{position:fixed;inset:0;z-index:10000;background:#08121f;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:12px;padding:40px 16px 32px;text-align:center}#chCall .far{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}#chCall .near{position:absolute;right:12px;top:44px;width:28%;border-radius:12px}#chCall div{position:relative;text-shadow:0 1px 4px #000}#chCall .acts{display:flex;gap:12px}#chCall button{height:52px;padding:0 20px;border:0;border-radius:26px;background:#2b3b52;color:#fff;font:600 16px system-ui}#chCall .no{background:#d33b35}#chCall .yes{background:#1f9d5c}.chdw,.chdw .chdots{height:44px}img.chav{object-fit:cover}" +
+    ".chdots{width:44px;height:44px;border:0;background:none;color:var(--ink);font-size:26px;font-weight:800;padding:0;flex:none}.chacts{margin-left:auto;display:flex;align-items:center;flex:none}.chdw{position:relative;flex:none}.chico{width:42px;height:44px;border:0;background:none;color:var(--ink);padding:9px 8px}.chico svg{width:100%;height:100%;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.chhd strong{min-width:0}.chpic{display:block;max-width:100%;max-height:260px;border-radius:10px}.chbar .chadd{width:44px;flex:none;padding:0;font-size:24px}#chCall{position:fixed;inset:0;z-index:10000;background:#08121f;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:12px;padding:40px 16px 32px;text-align:center}#chCall .far{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}#chCall .near{position:absolute;right:12px;top:44px;width:28%;border-radius:12px}#chCall .far,#chCall .near{opacity:0}#chCall .far.on,#chCall .near.on{opacity:1}#chCall .who{margin:auto 0;text-shadow:none}#chCall .who .chav{width:180px;height:180px;font-size:72px}#chCall div{position:relative;text-shadow:0 1px 4px #000}#chCall .acts{display:flex;gap:12px}#chCall button{height:52px;padding:0 20px;border:0;border-radius:26px;background:#2b3b52;color:#fff;font:600 16px system-ui}#chCall .no{background:#d33b35}#chCall .yes{background:#1f9d5c}.chdw,.chdw .chdots{height:44px}img.chav{object-fit:cover}" +
     ".chpop{position:absolute;right:0;top:100%;z-index:20;display:flex;flex-direction:column;gap:4px;padding:6px;background:var(--card);border:1px solid var(--line);border-radius:14px;white-space:nowrap;box-shadow:0 10px 28px rgba(0,0,0,.22)}.chpop .chbtn{border:0;text-align:left}" +
     ".chb{align-self:flex-start;max-width:80%;background:var(--card);border:1px solid var(--line);border-radius:16px 16px 16px 4px;padding:8px 12px;white-space:pre-wrap;overflow-wrap:anywhere}" +
     ".chb.mine{align-self:flex-end;background:var(--acc);border-color:var(--acc);color:#fff;border-radius:16px 16px 4px 16px}" +
@@ -275,7 +275,7 @@
       var list = S.members.slice().sort(function (a, b) { return (last[b.user_id] || 0) - (last[a.user_id] || 0) || a.name.localeCompare(b.name); });
       return top +
         (list.length ? '<div class="chgrid">' + list.map(function (m) {
-          return '<button type="button" class="chm" data-chp="' + esc(m.user_id) + '">' + avatar(m) + "<span>" + esc(m.name) + "</span>" + (unread[m.user_id] ? "<b>" + unread[m.user_id] + "</b>" : "") + "</button>";
+          return '<button type="button" class="chm" data-chp="' + esc(m.user_id) + '">' + avatar(m) + "<span>" + esc(m.name) + "</span>" + (unread[m.user_id] ? "<b>1</b>" : "") + "</button>";
         }).join("") + "</div>" : card(T("none")));
     }
     var cut = hidden()[peer.user_id] || 0;
@@ -384,12 +384,29 @@
       ses.sb.removeChannel(ch);
     });
   }
+  function face(c) {   // photo (ou initiale) de la personne, lue en ligne si l'écran de discussion n'a pas été ouvert
+    function show(name, src) {
+      var w = document.querySelector("#chCall .who"); if (!w || call !== c) return;
+      if (src) S.photos[c.peer] = S.photos[c.peer] || { at: "", src: src };
+      w.innerHTML = avatar({ user_id: c.peer, name: name });
+    }
+    show(c.name, "");
+    var ses = session(); if (!ses || S.photos[c.peer]) return;
+    ses.sb.from("chat_profiles").select("name,photo").eq("user_id", c.peer).single().then(function (r) {
+      if (!r.error && r.data.photo) show(r.data.name, r.data.photo);
+    });
+  }
   function screen(status) {
     var d = document.getElementById("chCall");
     if (!d) {
       d = document.createElement("div"); d.id = "chCall";
-      d.innerHTML = '<video class="far" autoplay playsinline></video><video class="near" autoplay playsinline muted></video><div><h2></h2><p></p></div><div class="acts"></div>';
+      d.innerHTML = '<video class="far" autoplay playsinline poster="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"></video><video class="near" autoplay playsinline muted poster="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"></video><div class="who"></div><div><h2></h2><p></p></div><div class="acts"></div>';
       document.body.appendChild(d);
+      face(call);
+      d.querySelector(".far").onplaying = function () {   // l'image de l'ami remplace sa photo (appel vidéo seulement)
+        if (!call || !call.video) return;
+        this.classList.add("on"); d.querySelector(".who").style.visibility = "hidden";
+      };
     }
     d.querySelector("h2").textContent = call.name; d.querySelector("p").textContent = T(status);
     var acts = d.querySelector(".acts"); acts.innerHTML = "";
@@ -416,7 +433,7 @@
     c.stream.getTracks().forEach(function (t) { pc.addTrack(t, c.stream); });
     pc.ontrack = function (ev) { var v = document.querySelector("#chCall .far"); if (v) v.srcObject = ev.streams[0]; };
     pc.onconnectionstatechange = function () { if (call === c && pc.connectionState === "failed") end(true, "fail"); };
-    var near = document.querySelector("#chCall .near"); if (near && c.video) near.srcObject = c.stream;
+    var near = document.querySelector("#chCall .near"); if (near && c.video) { near.srcObject = c.stream; near.classList.add("on"); }
   }
   function gathered(pc) {   // on attend les adresses avant d'envoyer la description
     return new Promise(function (ok) {
@@ -532,7 +549,9 @@
         var r = await ses.sb.from("chat_messages").select("id,sender,recipient").order("id", { ascending: false }).limit(500);
         if (!r.error && session().uid === ses.uid) {
           var s = {}; try { s = JSON.parse(localStorage.getItem("chat.seen." + ses.uid) || "{}") || {}; } catch (e) {}
-          nMsg = r.data.filter(function (x) { return x.recipient === ses.uid && x.id > (s[x.sender] || 0); }).length;
+          var who = {};
+          r.data.forEach(function (x) { if (x.recipient === ses.uid && x.id > (s[x.sender] || 0)) who[x.sender] = 1; });
+          nMsg = Object.keys(who).length;   // un seul repère par utilisateur
         }
       } catch (e) {}
       asking = false; draw();
