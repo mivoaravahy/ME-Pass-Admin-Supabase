@@ -10,17 +10,17 @@
     en: { t: "Friends chat", off: "The chat needs an online account. It is not available in guest mode.", wait: "Connecting…",
       sql: "The chat is not activated yet: run supabase_discussion.sql in Supabase.", net: "No connection. Retrying…",
       pick: "Choose the name your friends will see.", name: "Your name (2 to 24 characters)", ok: "Continue", taken: "This name is already taken.", bad: "2 to 24 characters.",
-      none: "No other member yet. They appear here after opening this screen once.", me: "You are", edit: "Change", back: "Back",
+      none: "No other member yet. They appear here after opening this screen once.", rename: "Change my name", more: "Options",
       empty: "No message yet. Say hello!", ph: "Write a message", send: "Send", fail: "Not sent. Check your connection.", del: "Delete this message?", cancel: "Cancel" },
     mg: { t: "Resaka namana", off: "Mila kaonty an-tserasera ny resaka. Tsy misy izany amin'ny mode invité.", wait: "Mampifandray…",
       sql: "Mbola tsy velona ny resaka : alefaso ao amin'ny Supabase ny supabase_discussion.sql.", net: "Tsy misy connexion. Andramana indray…",
       pick: "Safidio ny anarana ho hitan'ny namanao.", name: "Anaranao (litera 2 hatramin'ny 24)", ok: "Tohizo", taken: "Efa misy mampiasa io anarana io.", bad: "Litera 2 hatramin'ny 24.",
-      none: "Mbola tsy misy mpikambana hafa. Hiseho eto izy rehefa nanokatra ity pejy ity.", me: "Ianao dia", edit: "Ovay", back: "Hiverina",
+      none: "Mbola tsy misy mpikambana hafa. Hiseho eto izy rehefa nanokatra ity pejy ity.", rename: "Ovay ny anarako", more: "Safidy",
       empty: "Mbola tsy misy hafatra. Miarahaba azy!", ph: "Soraty ny hafatra", send: "Alefaso", fail: "Tsy lasa. Jereo ny connexion.", del: "Fafana ity hafatra ity?", cancel: "Aoka ihany" },
     fr: { t: "Discussion amis", off: "La discussion demande un compte en ligne. Elle n'est pas disponible en mode invité.", wait: "Connexion…",
       sql: "La discussion n'est pas encore activée : exécutez supabase_discussion.sql dans Supabase.", net: "Pas de connexion. Nouvel essai…",
       pick: "Choisissez le nom que vos amis verront.", name: "Votre nom (2 à 24 caractères)", ok: "Continuer", taken: "Ce nom est déjà pris.", bad: "2 à 24 caractères.",
-      none: "Aucun autre membre pour l'instant. Ils apparaissent ici après avoir ouvert cet écran une fois.", me: "Vous êtes", edit: "Modifier", back: "Retour",
+      none: "Aucun autre membre pour l'instant. Ils apparaissent ici après avoir ouvert cet écran une fois.", rename: "Changer mon nom", more: "Options",
       empty: "Aucun message. Dites bonjour !", ph: "Écrire un message", send: "Envoyer", fail: "Non envoyé. Vérifiez la connexion.", del: "Supprimer ce message ?", cancel: "Annuler" }
   };
   function T(k) { var lg = typeof prefs === "object" && prefs ? prefs.lg : "fr"; return (L[lg] || L.fr)[k]; }
@@ -131,11 +131,15 @@
     ".chhd{display:flex;align-items:center;gap:10px;margin-bottom:10px}.chhd .chav{width:40px;height:40px;font-size:17px}.chhd strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}" +
     ".chbtn{height:40px;padding:0 14px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit;font-weight:600}" +
     ".chbtn.pri{background:var(--acc);border-color:var(--acc);color:#fff}" +
-    ".chlist{display:flex;flex-direction:column;gap:6px;padding-bottom:84px}" +
+    "body.chconv{overflow:hidden}body.chconv #chat{position:fixed;left:0;right:0;bottom:0;z-index:14;display:flex;flex-direction:column}" +
+    "body.chconv .chhd{flex:none;margin:0;padding:8px 16px;border-bottom:1px solid var(--line)}body.chconv #chat>.card{flex:none;margin:8px 16px}" +
+    ".chlist{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;display:flex;flex-direction:column;gap:6px;padding:12px 16px}.chlist>*{flex:none}" +
+    ".chdots{width:44px;height:44px;border:0;background:none;color:var(--ink);font-size:26px;font-weight:800;padding:0}" +
+    ".chpop{position:absolute;right:0;top:100%;z-index:20;white-space:nowrap;box-shadow:0 10px 28px rgba(0,0,0,.22)}" +
     ".chb{align-self:flex-start;max-width:80%;background:var(--card);border:1px solid var(--line);border-radius:16px 16px 16px 4px;padding:8px 12px;white-space:pre-wrap;overflow-wrap:anywhere}" +
     ".chb.mine{align-self:flex-end;background:var(--acc);border-color:var(--acc);color:#fff;border-radius:16px 16px 4px 16px}" +
     ".chb small{display:block;text-align:right;font-size:11px;opacity:.7}" +
-    ".chbar{position:fixed;left:0;right:0;bottom:0;z-index:14;display:flex;gap:8px;padding:10px 12px 14px;background:var(--bg);border-top:1px solid var(--line)}" +
+    ".chbar{flex:none;display:flex;gap:8px;padding:8px 12px 10px;background:var(--bg);border-top:1px solid var(--line)}" +
     ".chin{flex:1;min-width:0;box-sizing:border-box;height:44px;padding:0 14px;border-radius:22px;border:1px solid var(--line);background:var(--fld);color:var(--ink);font:inherit;font-size:16px;-webkit-user-select:text;user-select:text}" +
     ".chbar .chbtn{height:44px;border-radius:22px}#chErr{min-height:18px;color:var(--bad);font-size:14px;margin:6px 0}";
   document.head.appendChild(css);
@@ -157,7 +161,7 @@
     var top = S.error ? card(T(S.error)) : "";
     if (!S.me || S.editing) {
       return top + '<div class="card"><p style="margin-top:0">' + esc(T("pick")) + '</p><form id="chName"><input class="chin" id="chNm" style="width:100%" maxlength="24" autocomplete="off" placeholder="' + esc(T("name")) + '" value="' + esc(S.me ? S.me.name : "") + '">' +
-        '<div id="chErr"></div><button class="chbtn pri" type="submit">' + esc(T("ok")) + "</button></form></div>";
+        '<div id="chErr"></div><button class="chbtn pri" type="submit">' + esc(T("ok")) + "</button>" + (S.me ? ' <button class="chbtn" type="button" id="chNo">' + esc(T("cancel")) + "</button>" : "") + "</form></div>";
     }
     var peer = S.members.filter(function (x) { return x.user_id === S.peer; })[0];
     if (!peer) {
@@ -169,13 +173,13 @@
         if (m.sender !== S.uid && m.id > (s[o] || 0)) unread[o] = (unread[o] || 0) + 1;
       });
       var list = S.members.slice().sort(function (a, b) { return (last[b.user_id] || 0) - (last[a.user_id] || 0) || a.name.localeCompare(b.name); });
-      return top + '<div class="chhd"><span class="note">' + esc(T("me")) + " <b>" + esc(S.me.name) + '</b></span><span style="flex:1"></span><button type="button" class="chbtn" id="chEdit">' + esc(T("edit")) + "</button></div>" +
+      return top +
         (list.length ? '<div class="chgrid">' + list.map(function (m) {
           return '<button type="button" class="chm" data-chp="' + esc(m.user_id) + '">' + avatar(m) + "<span>" + esc(m.name) + "</span>" + (unread[m.user_id] ? "<b>" + unread[m.user_id] + "</b>" : "") + "</button>";
         }).join("") + "</div>" : card(T("none")));
     }
     var mine = S.msgs.filter(function (m) { return (m.sender === S.uid && m.recipient === peer.user_id) || (m.sender === peer.user_id && m.recipient === S.uid); });
-    return top + '<div class="chhd"><button type="button" class="chbtn" id="chBack" aria-label="' + esc(T("back")) + '">←</button>' + avatar(peer) + "<strong>" + esc(peer.name) + "</strong></div>" +
+    return top + '<div class="chhd">' + avatar(peer) + "<strong>" + esc(peer.name) + "</strong></div>" +
       '<div class="chlist">' + (mine.length ? mine.map(function (m) {
         var me = m.sender === S.uid;
         return '<div class="chb' + (me ? " mine" : "") + '"' + (me ? ' data-chd="' + Number(m.id) + '"' : "") + ">" + esc(m.body) + "<small>" + when(m.created_at) + "</small></div>";
@@ -191,8 +195,9 @@
     // saisie du nom en cours : on ne l'efface pas avec un rafraîchissement
     if (!force && document.activeElement && document.activeElement.id === "chNm") return;
     var had = document.activeElement && document.activeElement.id === "chIn";
-    var atEnd = window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 120;
     var oldList = box.querySelector(".chlist"), count = oldList ? oldList.querySelectorAll(".chb").length : -1;
+    var pos = oldList ? oldList.scrollTop : 0;
+    var atEnd = !oldList || oldList.scrollHeight - pos - oldList.clientHeight < 80;
     var oldIn = box.querySelector("#chForm");
     var tmp = document.createElement("div"); tmp.innerHTML = html;
     if (!force && had && oldIn && tmp.querySelector("#chForm")) {   // on garde le champ de saisie tel quel
@@ -204,15 +209,44 @@
     }
     S.sig = html;
     bind(box);
-    var n = box.querySelectorAll(".chlist .chb").length;
-    if (S.peer && (count < 0 || (n !== count && atEnd))) window.scrollTo(0, document.documentElement.scrollHeight);
+    layout(box);
+    var l = box.querySelector(".chlist");
+    if (l) l.scrollTop = count < 0 || (atEnd && l.querySelectorAll(".chb").length >= count) ? l.scrollHeight : pos;
     markSeen();
+    if (window.__chatPoll) window.__chatPoll();
   }
+  // en conversation : en-tête et profil fixes, seuls les messages défilent
+  function layout(box) {
+    var conv = !!box.querySelector("#chForm"), top = document.querySelector(".top");
+    document.body.classList.toggle("chconv", conv);
+    if (conv) window.scrollTo(0, 0);
+    box.style.top = conv && top ? Math.max(0, top.getBoundingClientRect().bottom) + "px" : "";
+    dots();
+  }
+  function dots() {   // menu ⋮ à droite du titre
+    var h = document.getElementById("chTop"); if (!h) return;
+    if (!S.loaded || !S.me || S.editing) { h.innerHTML = ""; return; }
+    if (h.firstChild) return;
+    h.innerHTML = '<button type="button" class="chdots" aria-label="' + esc(T("more")) + '">⋮</button>';
+    h.firstChild.onclick = function (ev) {
+      ev.stopPropagation();
+      if (closePop()) return;
+      var p = document.createElement("button"); p.type = "button"; p.className = "chbtn chpop"; p.textContent = T("rename");
+      p.onclick = function () { closePop(); S.editing = true; paint(true); var i = document.getElementById("chNm"); if (i) i.focus(); };
+      h.appendChild(p);
+    };
+  }
+  function closePop() { var p = document.querySelector(".chpop"); if (p) p.remove(); return !!p; }
+  document.addEventListener("click", closePop);
+  window.addEventListener("resize", function () {   // clavier affiché ou masqué : on reste sur les derniers messages
+    var box = document.getElementById("chat"), l = box && box.querySelector(".chlist");
+    if (!l) return;
+    layout(box); l.scrollTop = l.scrollHeight;
+  });
   function bind(box) {
-    box.querySelectorAll("[data-chp]").forEach(function (b) { b.onclick = function () { S.peer = b.dataset.chp; S.draft = ""; window.scrollTo(0, 0); paint(true); }; });
+    box.querySelectorAll("[data-chp]").forEach(function (b) { b.onclick = function () { S.peer = b.dataset.chp; S.draft = ""; paint(true); }; });
     box.querySelectorAll("[data-chd]").forEach(function (b) { b.onclick = function () { remove(Number(b.dataset.chd)); }; });
-    var x = box.querySelector("#chBack"); if (x) x.onclick = function () { api.back(); };
-    var e = box.querySelector("#chEdit"); if (e) e.onclick = function () { S.editing = true; paint(true); };
+    var x = box.querySelector("#chNo"); if (x) x.onclick = function () { api.back(); };
     var f = box.querySelector("#chName"); if (f) f.onsubmit = function (ev) { ev.preventDefault(); saveName(box.querySelector("#chNm").value); };
     var i = box.querySelector("#chIn"); if (i) i.oninput = function () { S.draft = i.value; };
     var s = box.querySelector("#chForm"); if (s) s.onsubmit = function (ev) { ev.preventDefault(); send(); };
@@ -226,10 +260,73 @@
       if (uid !== S.uid) { stop(); S = fresh(uid); }
       paint(true); start(); load();
     },
-    back: function () {   // bouton Retour : conversation ou changement de nom -> liste des membres
+    back: function () {   // bouton Retour du téléphone : conversation ou changement de nom -> liste des membres
+      if (closePop()) return true;
       if (S.editing) { S.editing = false; paint(true); return true; }
       if (S.peer) { S.peer = null; S.draft = ""; window.scrollTo(0, 0); paint(true); return true; }
       return false;
     }
   };
+
+  // ---------- repères rouges : messages non lus et nouveaux Tononkalo ----------
+  (function () {
+    var nMsg = 0, asking = false;
+    var TSEEN = "notif.tono.seen";
+    function list(k) { try { var a = JSON.parse(localStorage.getItem(k) || "[]"); return Array.isArray(a) ? a : []; } catch (e) { return []; } }
+    function titles() {
+      return list("tono_added").concat(list("tono_shared")).map(function (p) { return String(p && p.titre || "").trim().toLowerCase(); })
+        .filter(function (t, i, a) { return t && a.indexOf(t) === i; });
+    }
+    function newTonos() {
+      // la liste de départ n'est fixée qu'après la première lecture en ligne des poèmes partagés
+      if (localStorage.getItem("tono_shared") === null) return 0;
+      var now = titles(), raw = localStorage.getItem(TSEEN);
+      var old = list(TSEEN), fresh_ = now.filter(function (t) { return old.indexOf(t) < 0; });
+      if (raw === null || (typeof view !== "undefined" && view === "tono" && current === null)) {
+        if (raw === null || fresh_.length) localStorage.setItem(TSEEN, JSON.stringify(old.concat(fresh_)));
+        return 0;
+      }
+      return fresh_.length;
+    }
+    function badge(el, n) {
+      var b = el.querySelector(":scope > .nbdg");
+      if (!n) { if (b) b.remove(); return; }
+      var txt = n > 9 ? "9+" : String(n);
+      if (!b) { b = document.createElement("i"); b.className = "nbdg"; el.appendChild(b); }
+      if (b.textContent !== txt) b.textContent = txt;
+    }
+    function draw() {
+      var ses = session(), on = ses && (ses.uid || ses.guest);
+      var m = on && ses.uid ? nMsg : 0, t = on ? newTonos() : 0;
+      var cm = document.getElementById("cm"); if (cm) badge(cm, m + t);
+      document.querySelectorAll('.panel [data-nav="chat"]').forEach(function (e) { badge(e, m); });
+      document.querySelectorAll('.panel [data-nav="tono"]').forEach(function (e) { badge(e, t); });
+    }
+    async function poll() {
+      var ses = session();
+      if (asking || document.hidden || !ses || !ses.uid || ses.guest) { draw(); return; }
+      asking = true;
+      try {
+        var r = await ses.sb.from("chat_messages").select("id,sender,recipient").order("id", { ascending: false }).limit(500);
+        if (!r.error && session().uid === ses.uid) {
+          var s = {}; try { s = JSON.parse(localStorage.getItem("chat.seen." + ses.uid) || "{}") || {}; } catch (e) {}
+          nMsg = r.data.filter(function (x) { return x.recipient === ses.uid && x.id > (s[x.sender] || 0); }).length;
+        }
+      } catch (e) {}
+      asking = false; draw();
+    }
+    var st = document.createElement("style");
+    st.textContent = ".cm{position:relative}.nbdg{display:inline-block;min-width:20px;height:20px;border-radius:10px;background:#e0312b;color:#fff;font:700 12px/20px system-ui,sans-serif;font-style:normal;text-align:center;padding:0 5px;box-sizing:border-box;letter-spacing:0}" +
+      ".cm>.nbdg{position:absolute;top:-2px;right:-6px;pointer-events:none}.panel .o>.nbdg{margin-left:10px;vertical-align:middle}";
+    document.head.appendChild(st);
+    var root = document.getElementById("app"), queued = false;
+    if (root) new MutationObserver(function () {   // l'écran a été redessiné : on remet les repères
+      if (queued) return; queued = true;
+      requestAnimationFrame(function () { queued = false; draw(); });
+    }).observe(root, { childList: true, subtree: true });
+    window.__chatPoll = poll;
+    setInterval(poll, 8000);
+    setTimeout(poll, 1500);
+    document.addEventListener("visibilitychange", function () { if (!document.hidden) poll(); });
+  })();
 })();

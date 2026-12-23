@@ -1092,7 +1092,7 @@ function pinBox(title, msg, allowBio) {
 const warn = () => persistent ? "" : `<div class="card note">${tr("Le stockage du navigateur est indisponible : les données disparaîtront à la fermeture de la page.")}</div>`;
 
 function render() {
-  document.body.classList.remove("homefix");
+  document.body.classList.remove("homefix", "chconv");
   document.body.classList.toggle("tono", view === "tono" && current === null);   // active les réglages propres à l'écran Tononkalo
   if (view !== "tono" || current !== null) { tonoLoaded = false; tonoReady = false; tonoVis = false; tonoMenu = false; tonoStyle = false; tonoMode = "poem"; tonoRibKey = ""; tonoAdd = false; tonoEdit = -1; }   // on quitte Tononkalo : l'audio s'arrête
   ensureIds();
@@ -1385,7 +1385,7 @@ function memberMenu(g, btn) {   // « ⋮ » de la page d'un membre : petit menu
 }
 // ===== Discussion amis (projet en cours) =====
 function renderChat() {
-  app.innerHTML = `<div class="top">${menuBar()}<span class="sp"></span><span class="note crt">${esc(tr("Discussion amis"))}</span><span style="width:44px;flex:none"></span></div>
+  app.innerHTML = `<div class="top">${menuBar()}<span class="sp"></span><span class="note crt">${esc(tr("Discussion amis"))}</span><span id="chTop" style="width:44px;flex:none;position:relative"></span></div>
     <div id="chat"></div>
     <dialog id="dlg"></dialog>`;
   if (window.__chat) window.__chat.render();
