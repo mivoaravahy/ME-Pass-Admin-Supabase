@@ -420,7 +420,7 @@
 
   // ---------- interface : pastille sur la photo du créateur + tiroir dans les Paramètres ----------
   function dotCls() { return (online && !Object.keys(getDirty()).length) ? "" : " off"; }
-  window.__syncDot = function () { return uid ? '<i class="sbdot' + dotCls() + '"></i>' : ""; };   // utilisé par le bouton du créateur (index.html)
+  window.__syncState = function () { return !uid ? "" : dotCls() ? " off" : " synced"; };   // couleur du point du « i » (index.html)
   function statusText() {
     var pending = Object.keys(getDirty()).length;
     return online && !pending ? "✓ Données à jour sur ce téléphone." : pending ? "⏳ " + pending + " élément(s) en attente d'envoi." : "⚠ Hors-ligne : envoi dès le retour du réseau.";
@@ -428,10 +428,8 @@
   function refreshBadge() {
     var old = document.getElementById("sbbadge"); if (old) old.remove();   // ancien bouton flottant (supprimé)
     document.querySelectorAll(".me").forEach(function (m) {
-      var d = m.querySelector(".sbdot");
-      if (!uid) { if (d) d.remove(); return; }
-      if (!d) { d = document.createElement("i"); m.appendChild(d); }
-      d.className = "sbdot" + dotCls();
+      m.classList.toggle("synced", !!uid && !dotCls());
+      m.classList.toggle("off", !!uid && !!dotCls());
     });
     var st = document.getElementById("sbstat"); if (st) st.textContent = statusText();
   }
