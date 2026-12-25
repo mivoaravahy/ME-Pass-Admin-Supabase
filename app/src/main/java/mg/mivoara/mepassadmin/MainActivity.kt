@@ -6,6 +6,7 @@ import android.content.ActivityNotFoundException
 import android.content.ContentValues
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.BitmapFactory
 import android.graphics.Color
 import android.graphics.PorterDuff
 import android.graphics.Rect
@@ -28,6 +29,11 @@ import android.webkit.WebViewClient
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.Toast
+import com.google.zxing.BinaryBitmap
+import com.google.zxing.DecodeHintType
+import com.google.zxing.RGBLuminanceSource
+import com.google.zxing.common.HybridBinarizer
+import com.google.zxing.qrcode.QRCodeReader
 
 class MainActivity : Activity() {
     private lateinit var webView: WebView
@@ -187,6 +193,18 @@ class MainActivity : Activity() {
     private var pendingImage: ByteArray? = null
 
     inner class FileBridge {
+        // Lit le texte d'un QR code dans une photo ; "" si aucun QR code n'est reconnu
+        @JavascriptInterface
+        fun readQr(dataUrl: String): String = try {
+            val bytes = Base64.decode(dataUrl.substringAfter("base64,"), Base64.DEFAULT)
+            val bmp = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)!!
+            val px = IntArray(bmp.width * bmp.height)
+            bmp.getPixels(px, 0, bmp.width, 0, 0, bmp.width, bmp.height)
+            val image = BinaryBitmap(HybridBinarizer(RGBLuminanceSource(bmp.width, bmp.height, px)))
+            val hints = mapOf(DecodeHintType.TRY_HARDER to true, DecodeHintType.CHARACTER_SET to "UTF-8")
+            QRCodeReader().decode(image, hints).text
+        } catch (e: Exception) { "" }
+
         @JavascriptInterface
         fun saveImage(dataUrl: String) {
             val bytes = try {
