@@ -31,3 +31,8 @@ android {
         }
     }
 }
+
+dependencies {
+    // lecture des QR codes à partir d'une photo
+    implementation 'com.google.zxing:core:3.5.3'
+}
