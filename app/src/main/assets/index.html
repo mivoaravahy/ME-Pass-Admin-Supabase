@@ -469,6 +469,16 @@ body dialog.okd.out{animation:okout .28s ease both}
 .stkw .top.ltop{margin-top:-20px;padding:34px 16px 14px}   /* même hauteur que le titre de l'écran Tononkalo */
 .tstk .phd{padding:2px 22px 4px}
 .poem.tstk .orn{margin:0 auto}
+.pick{display:flex;flex-direction:column;gap:8px;max-height:55vh;overflow:auto}
+.pick button{width:100%;padding:14px}
+.trow{display:flex;flex-wrap:wrap;gap:8px;padding:10px 0;border-bottom:1px solid var(--line)}
+.trow .tnm{flex:1 1 100%;min-width:0;word-break:break-all}
+.trow .tnm span{display:block;color:var(--mut);font-size:calc(13px*var(--ts,1))}
+.trow button{flex:1}
+.trow .dng{color:var(--bad)}
+.binbtn{width:100%;display:flex;justify-content:space-between;align-items:center;font:inherit;color:var(--ink)}
+.bin{display:flex;flex-direction:column;padding-bottom:30px}
+.bin .trow{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:10px}
 </style>
 <style id="style-sobre">
 /* Style sobre (façon GitHub) : aplats, bordures fines, pas de lueurs ni de dégradés */
@@ -577,6 +587,7 @@ function load() {
   try { const r = localStorage.getItem(STORE_KEY); entries = r ? JSON.parse(r) : []; }
   catch (e) { persistent = false; entries = memStore || []; }
   if (!Array.isArray(entries)) entries = [];
+  trash = entries.filter(e => e.del); entries = entries.filter(e => !e.del);   // « del » = dans la corbeille
 }
 const MAIL_TO = "mivoaravahy@gmail.com";
 // Envoi automatique via Web3Forms (gratuit) : crée une clé sur https://web3forms.com
@@ -958,8 +969,96 @@ function applyPrefs() {
 }
 applyPrefs();
 function save() {
-  try { localStorage.setItem(STORE_KEY, JSON.stringify(entries)); }
-  catch (e) { persistent = false; memStore = entries; }
+  const all = entries.concat(trash);   // la corbeille reste enregistrée (et synchronisée avec Supabase)
+  try { localStorage.setItem(STORE_KEY, JSON.stringify(all)); }
+  catch (e) { persistent = false; memStore = all; }
+}
+
+// ===== Corbeille =====
+let trash = [];
+function toTrash(id) {
+  const e = entries.find(x => x.id === id); if (!e) return;
+  e.del = Date.now(); trash.unshift(e); entries = entries.filter(x => x !== e); save();
+}
+const TONO_TRASH_KEY = "tono_trash";
+const tonoTrashGet = () => { const a = tonoLs(TONO_TRASH_KEY, []); return Array.isArray(a) ? a : []; };
+const trashCount = () => trash.length + tonoTrashGet().length;
+function tonoToTrash(x) {   // x = poème affiché (TONOS)
+  const t = { id: uid(), titre: x.titre, ecr: x.ecr || "", strophes: x.strophes, del: Date.now() };
+  if (x.add) {
+    const ad = tonoAddedGet(); ad.splice(x.ai, 1); t.add = true;
+    tonoLsSet(TONO_TRASH_KEY, [t, ...tonoTrashGet()]); tonoLsSet(TONO_ADD_KEY, ad);
+  } else {   // poème du fichier : masqué, sa modification éventuelle est gardée dans la corbeille
+    const dl = tonoLs(TONO_DEL_KEY, []), ed = tonoLs(TONO_EDT_KEY, {});
+    t.okey = x.okey; if (ed[x.okey]) t.edit = ed[x.okey];
+    tonoLsSet(TONO_TRASH_KEY, [t, ...tonoTrashGet().filter(y => y.okey !== x.okey)]);
+    if (!dl.includes(x.okey)) dl.push(x.okey); delete ed[x.okey]; tonoLsSet(TONO_DEL_KEY, dl); tonoLsSet(TONO_EDT_KEY, ed);
+  }
+  listTonoOk = false;
+}
+function restoreTono(id) {
+  const t = tonoTrashGet().find(x => x.id === id); if (!t) return;
+  if (t.add) {
+    const ad = tonoAddedGet();
+    if (ad.some(a => tonoNorm(a.titre) === tonoNorm(t.titre))) { toast(tr("Un tononkalo avec ce titre existe déjà.")); return; }
+    ad.push({ titre: t.titre, ecr: t.ecr, strophes: t.strophes }); tonoLsSet(TONO_ADD_KEY, ad);
+  } else {
+    tonoLsSet(TONO_DEL_KEY, tonoLs(TONO_DEL_KEY, []).filter(k => k !== t.okey));
+    if (t.edit) { const ed = tonoLs(TONO_EDT_KEY, {}); ed[t.okey] = t.edit; tonoLsSet(TONO_EDT_KEY, ed); }
+  }
+  tonoLsSet(TONO_TRASH_KEY, tonoTrashGet().filter(x => x.id !== id));
+  listTonoOk = false; render(); toast(tr("Restauré ✓")); tonoPing();
+}
+function renderBin() {
+  if (isGuest()) { view = "home"; return renderHome(); }
+  const app = $("#app");
+  const row = (id, k, name, sub) => `<div class="trow" data-id="${esc(id)}" data-k="${k}"><div class="tnm"><b>${esc(name)}</b><span>${esc(sub)}</span></div>
+    <button type="button" data-tr="back">${tr("Restaurer")}</button><button type="button" data-tr="kill" class="dng">${tr("Supprimer définitivement")}</button></div>`;
+  const sec = (t, a) => a.length ? `<div class="sec">${t} (${a.length})</div>${a.join("")}` : "";
+  const ofType = ty => trash.filter(e => typeOf(e) === ty).map(e => row(e.id, "e", svcName(e), e.email || tr("sans e-mail")));
+  app.innerHTML = `<div class="top">${menuBar()}<span class="sp"></span><span class="note crt">${tr("Corbeille")}</span><span style="width:44px;flex:none"></span></div>
+    <div class="bin">${sec(tr("Membres"), ofType("membre")) + sec(tr("Services"), ofType("service")) + sec("Tononkalo", tonoTrashGet().map(t => row(t.id, "t", t.titre, t.ecr ? "Mpanoratra : " + t.ecr : (t.strophes[0] || [""])[0]))) || `<div class="tnr">${tr("La corbeille est vide.")}</div>`}</div><dialog id="dlg"></dialog>`;
+  app.onclick = ev => {
+    const b = ev.target.closest("[data-tr]"); if (!b) return;
+    const r = b.closest("[data-id]"), id = r.dataset.id, t = r.dataset.k === "t";
+    b.dataset.tr === "back" ? (t ? restoreTono(id) : restoreEntry(id)) : purge(id, t);
+  };
+}
+function restoreEntry(id) {
+  const e = trash.find(x => x.id === id); if (!e) return;
+  const clash = dupCard(e.nom, e.email, e.id) ? tr(DUP_MSG) : UNIQ.map(([k]) => usedBy(k, e[k], e.id)).find(Boolean);
+  if (clash) { toast(clash); return; }
+  delete e.del;
+  if (e.role === "admin" && entries.some(x => x.role === "admin")) e.role = "normal";
+  trash = trash.filter(x => x !== e); entries.unshift(e); save(); render(); toast(tr("Restauré ✓"));
+}
+function purge(id, isTono) {   // suppression définitive : mot de passe du compte obligatoire
+  const e = (isTono ? tonoTrashGet() : trash).find(x => x.id === id); if (!e) return;
+  const o = document.createElement("dialog");
+  o.innerHTML = `<form><h1 style="font-size:calc(18px*var(--ts,1));margin-bottom:8px">${tr("Supprimer définitivement ?")}</h1>
+    <p class="note">${esc(isTono ? e.titre : svcName(e))} — ${tr("Il sera effacé de Supabase. Impossible de le restaurer.")}</p>
+    <input type="password" id="pwk" autocomplete="current-password" placeholder="${esc(tr("Mot de passe du compte"))}">
+    <div id="pwe" style="${ERR_STYLE}"></div>
+    <div class="row"><button type="button" id="pwx">${tr("Annuler")}</button><span class="sp"></span><button class="p" id="pwk2">${tr("Supprimer")}</button></div></form>`;
+  document.body.appendChild(o); o.addEventListener("close", () => o.remove()); o.showModal();
+  o.querySelector("#pwx").onclick = () => o.close();
+  o.querySelector("form").onsubmit = async ev => {
+    ev.preventDefault();
+    const pw = o.querySelector("#pwk").value, er = o.querySelector("#pwe"), ok = o.querySelector("#pwk2");
+    if (!pw) { er.textContent = tr("Saisissez le mot de passe du compte."); return; }
+    const se = window.__sbSession && window.__sbSession();
+    if (!se || !se.uid || se.guest) { er.textContent = tr("Connectez-vous à votre compte pour supprimer définitivement."); return; }
+    if (navigator.onLine === false) { er.textContent = tr("Connexion Internet nécessaire."); return; }
+    ok.disabled = true; er.textContent = "";
+    try {
+      const u = await se.sb.auth.getUser(); if (u.error) throw u.error;
+      const r = await se.sb.auth.signInWithPassword({ email: u.data.user.email, password: pw });
+      if (r.error) throw r.error;
+    } catch (x) { er.textContent = tr(/invalid.*credentials/i.test((x && (x.code + " " + x.message)) || "") ? "Mot de passe incorrect." : "Vérification impossible, réessayez."); ok.disabled = false; return; }
+    if (!o.open) return;   // annulé pendant la vérification
+    if (isTono) tonoLsSet(TONO_TRASH_KEY, tonoTrashGet().filter(x => x.id !== id)); else { load(); trash = trash.filter(x => x.id !== id); save(); }
+    o.close(); render(); toast(tr("Supprimé définitivement ✓"));
+  };
 }
 
 function toast(msg) {
@@ -971,6 +1070,10 @@ async function copy(text) {
   catch (e) { toast(tr("Copie impossible")); }
 }
 
+// Membre ou service : choix enregistré dans « type » ; les anciennes fiches sans choix sont classées d'après leur nom
+const KNOWN_SV = /^(google|gmail|facebook|instagram|tiktok|whatsapp|twitter|youtube|yahoo|outlook|microsoft|apple|icloud|netflix|spotify|paypal|github|gitlab|supabase|brevo|linkedin|snapchat|telegram|discord|amazon|mvola|orange money|airtel money|canva|zoom|steam|binance|wifi)\b/i;
+const typeOf = e => e.type || (e.role !== "admin" && KNOWN_SV.test((e.nom || "").trim()) ? "service" : "membre");
+const isSv = g => !g.admin && g.items.every(e => typeOf(e) === "service");
 function groups() {
   const m = new Map();
   entries.forEach(e => {
@@ -2485,7 +2588,25 @@ function pinBox(title, msg, allowBio) {
 }
 const warn = () => persistent ? "" : `<div class="card note">${tr("Le stockage du navigateur est indisponible : les données disparaîtront à la fermeture de la page.")}</div>`;
 
+let navStack = [], navLast = null, navSkip = false;
+const navSnap = () => current !== null ? null : view === "tono" ? { view, sel: tonoSel } : view === "list" ? { view, tab: listTab } : { view };
+function navTrack() {   // mémorise l'écran quitté quand on passe entre la Liste et Tononkalo
+  const now = navSnap(); if (!now) return;
+  const inNav = x => x && (x.view === "list" || x.view === "tono");
+  if (!inNav(now)) navStack = [];
+  else if (!navSkip && inNav(navLast) && (navLast.view !== now.view || navLast.tab !== now.tab)) { navStack.push(navLast); if (navStack.length > 20) navStack.shift(); }
+  navLast = now; navSkip = false;
+}
+function navBack() {
+  const p = navStack.pop(); if (!p) return false;
+  navSkip = true; view = p.view;
+  if (p.view === "list") { listTab = p.tab; listTonoOk = false; }
+  else { tonoSel = tonoLast = p.sel; tonoMode = "poem"; tonoLoaded = true; tonoReady = true; }
+  window.scrollTo(0, 0); render(); return true;
+}
+
 function render() {
+  navTrack();
   document.body.classList.remove("homefix", "chconv");
   document.body.classList.toggle("tono", view === "tono" && current === null);   // active les réglages propres à l'écran Tononkalo
   if (view !== "tono" || current !== null) { tonoLoaded = false; tonoReady = false; tonoVis = false; tonoMenu = false; tonoStyle = false; tonoMode = "poem"; tonoRibKey = ""; tonoAdd = false; tonoEdit = -1; }   // on quitte Tononkalo : l'audio s'arrête
@@ -2493,7 +2614,7 @@ function render() {
   ensureRoles();
   const g = current !== null ? groups().find(x => x.key === current) : null;
   if (current !== null && !g) current = null;
-  current !== null ? renderService(g) : view === "tono" ? renderTono() : view === "chat" ? renderChat() : view === "list" ? renderMenu() : renderHome();
+  current !== null ? renderService(g) : view === "tono" ? renderTono() : view === "chat" ? renderChat() : view === "list" ? renderMenu() : view === "bin" ? renderBin() : renderHome();
   const add = $("#add"); if (add) add.onclick = () => editDialog(null, "");
   const dlg = $("#dlg");
   dlg.onclick = ev => {
@@ -2526,9 +2647,9 @@ function renderHome() {
       const ph = photoOf(s.items);
       return `<div class="bub" data-key="${esc(s.key)}"><div class="bc" style="${ph ? "" : "background:" + gradOf(s.key)}">${ph ? `<img src="${esc(ph)}" alt="">` : esc((s.name[0] || "?").toUpperCase())}</div><div class="bl">${esc(s.name)}</div>${s.admin ? '<span class="adm">ADMIN</span>' : ""}</div>`;
     };
-    const sec = (t, arr, cls) => !arr.length ? "" : cls ? `<div class="sec">${t}</div><div class="mscroll" id="mscroll"><div class="grid">${arr.map(bub).join("")}</div></div>` : `<div class="sec">${t}</div><div class="grid">${arr.map(bub).join("")}</div>`;
+    const sec = (t, arr, cls, sv = []) => !arr.length && !sv.length ? "" : cls ? `<div class="sec">${arr.length ? t : ""}</div><div class="mscroll" id="mscroll"><div class="grid">${arr.map(bub).join("")}</div>${sv.length ? `<div class="sec">${tr("Services")}</div><div class="grid">${sv.map(bub).join("")}</div>` : ""}</div>` : `<div class="sec">${t}</div><div class="grid">${arr.map(bub).join("")}</div>`;
     const adm = sec(tr("Admin"), list.filter(x => x.admin));
-    return list.length ? adm + sec(tr("Membres"), list.filter(x => !x.admin), "memfix")
+    return list.length ? adm + sec(tr("Membres"), list.filter(x => !x.admin && !isSv(x)), "memfix", list.filter(isSv))
       : `<div class="card note">${tr("Aucune entrée. Clique sur la bulle + pour ajouter.")}</div>`;
   })()}
   <button class="fab" id="add" title="${tr("Ajouter")}" aria-label="${tr("Ajouter")}">+</button>
@@ -2737,11 +2858,10 @@ function tonoRowMenu(i, btn) {   // menu « ⋮ » : Modifier / Supprimer (invit
     const x = TONOS[i]; if (!x) return;
     if (b.dataset.a === "edit") { if (!await pinBox(tr("Modifier le Tononkalo"), tr("Entre le code pour confirmer."), false)) return; tonoEdit = i; tonoAdd = true; if (view !== "tono") { view = "tono"; tonoLoaded = true; tonoReady = true; } window.scrollTo(0, 0); render(); return; }
     if (isGuest()) return;
-    if (!await pinBox(tr("Supprimer ce tononkalo ?"), `« ${x.titre} » ` + tr("sera supprimé définitivement."), false)) return;
-    if (x.add) { const ad = tonoAddedGet(); ad.splice(x.ai, 1); try { localStorage.setItem(TONO_ADD_KEY, JSON.stringify(ad)); } catch (e) {} TONOS.forEach(y => { if (y.add && y.ai > x.ai) y.ai--; }); }
-    else { const dl = tonoLs(TONO_DEL_KEY, []); if (!dl.includes(x.okey)) dl.push(x.okey); tonoLsSet(TONO_DEL_KEY, dl); const ed = tonoLs(TONO_EDT_KEY, {}); delete ed[x.okey]; tonoLsSet(TONO_EDT_KEY, ed); }
+    if (!await pinBox(tr("Supprimer ce tononkalo ?"), `« ${x.titre} » ` + tr("sera placé dans la corbeille."), false)) return;
+    tonoToTrash(x); if (x.add) TONOS.forEach(y => { if (y.add && y.ai > x.ai) y.ai--; });
     TONOS.splice(i, 1); if (tonoSel >= TONOS.length) tonoSel = Math.max(0, TONOS.length - 1); tonoLast = -1;
-    toast(tr("Supprimé ✓")); render(); tonoPing();
+    toast(tr("Placé dans la corbeille ✓")); render(); tonoPing();
   };
   app.appendChild(bk); app.appendChild(m);
 }
@@ -2754,8 +2874,8 @@ function memberEdit(id, back) {   // back = true : on revient à la liste des Pa
 function memberDelete(id, back) {
   if (isGuest()) return;
   const en = entries.find(e => e.id === id); if (!en) return;
-  pinBox(tr("Supprimer ce membre ?"), fmt("« {name} » ({email}) sera supprimé définitivement.", { name: svcName(en), email: en.email || tr("sans e-mail") }), false)
-    .then(ok => { if (!ok) return; entries = entries.filter(e => e.id !== id); save(); render(); if (current === null) window.scrollTo(0, 0); if (back) settingsDialog("mod"); doneBox(tr("Membre supprimé"), fmt("« {name} » a bien été supprimé.", { name: svcName(en) })); });
+  pinBox(tr("Supprimer ce membre ?"), fmt("« {name} » ({email}) sera placé dans la corbeille.", { name: svcName(en), email: en.email || tr("sans e-mail") }), false)
+    .then(ok => { if (!ok) return; toTrash(id); render(); if (current === null) window.scrollTo(0, 0); if (back) settingsDialog("mod"); doneBox(tr("Membre supprimé"), fmt("« {name} » est dans la corbeille (Paramètres).", { name: svcName(en) })); });
 }
 function memberMenu(g, btn) {   // « ⋮ » de la page d'un membre : petit menu sous le bouton (même style que le ⋮ des tononkalo)
   tonoRowMenuClose();
@@ -2950,12 +3070,13 @@ function renderTono() {
 
 let listTab = "mb", listTonoOk = false;   // page Liste : membres ou Tononkalo
 const LT_ICO = {
+  sv: '<svg viewBox="0 0 32 24" aria-hidden="true"><path d="M6 1h9v10H6zM17 1h9v10h-9zM6 13h9v10H6zM17 13h9v10h-9z"/></svg>',
   mb: '<svg viewBox="0 0 32 24" aria-hidden="true"><circle cx="16" cy="6" r="4.5"/><path d="M8 22c0-6 3.5-9 8-9s8 3 8 9z"/><circle cx="5.5" cy="9" r="3.2"/><path d="M0 21c0-4.5 2.3-7 5.5-7 1.2 0 2.2.3 3 1-1.700 1.6-2.500 3.600-2.500 6z"/><circle cx="26.500" cy="9" r="3.2"/><path d="M32 21c0-4.5-2.300-7-5.500-7-1.200 0-2.200.3-3 1 1.700 1.6 2.500 3.600 2.500 6z"/></svg>',
   tn: '<svg viewBox="0 0 32 24" aria-hidden="true"><path d="M15 5C11.500 2.500 7 2 3 3v17c4-1 8.500-.5 12 2zM17 5c3.500-2.500 8-3 12-2v17c-4-1-8.500-.5-12 2z"/></svg>' };
-const listName = v => v === "tn" ? "Tononkalo" : tr("Membres");
+const listName = v => v === "tn" ? "Tononkalo" : v === "sv" ? tr("Services") : tr("Membres");
 const listTop = () => `<div class="top ltop">${menuBar()}<span class="sp"></span><span class="note crt">${esc(listName(listTab))}</span><span style="width:44px;flex:none"></span></div>`;
-const listTabs = () => `<div class="ltabs">${["mb", "tn"].map(v => `<button type="button" data-tab="${v}" class="${listTab === v ? "on" : ""}" aria-label="${esc(listName(v))}" aria-pressed="${listTab === v}">${LT_ICO[v]}</button>`).join("")}</div>`;
-const listTabTap = ev => { const b = ev.target.closest("[data-tab]"); if (!b) return false; listTab = b.dataset.tab; listTonoOk = false; window.scrollTo(0, 0); render(); return true; };
+const listTabs = () => `<div class="ltabs">${[listTab === "sv" ? "sv" : "mb", "tn"].map(v => `<button type="button" data-tab="${v}" class="${listTab === v ? "on" : ""}" aria-label="${esc(listName(v))}" aria-pressed="${listTab === v}">${LT_ICO[v]}</button>`).join("")}</div>`;
+const listTabTap = ev => { const b = ev.target.closest("[data-tab]"); if (!b) return false; listTab = b.dataset.tab === "mb" && listTab === "mb" ? "sv" : b.dataset.tab === "sv" ? "mb" : b.dataset.tab; listTonoOk = false; window.scrollTo(0, 0); render(); return true; };
 function renderListTono() {
   const app = $("#app");
   const nrm = z => String(z || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
@@ -2981,7 +3102,7 @@ function renderMenu() {
   if (listTab === "tn") return renderListTono();
   const app = $("#app");
   const q = query.trim().toLowerCase();
-  const list = groups().filter(s => !q || s.name.toLowerCase().includes(q) ||
+  const list = groups().filter(s => isSv(s) === (listTab === "sv")).filter(s => !q || s.name.toLowerCase().includes(q) ||
     (!hideData() && s.items.some(e => [e.email, e.note].some(x => (x || "").toLowerCase().includes(q)))));
   app.innerHTML = `
   <div class="stkw">${listTop()}${listTabs()}
@@ -3058,7 +3179,7 @@ function renderService(g) {
       b.textContent = hidden ? tr("Cacher") : tr("Voir"); return;
     }
     if (a === "edit") { const en = entries.find(e => e.id === id); pinBox(tr("Modifier ce membre ?"), tr("Entre le code pour confirmer."), false).then(ok => { if (ok) editDialog(en); }); return; }
-    if (a === "del") { const en = entries.find(e => e.id === id); pinBox(tr("Supprimer cette entrée ?"), tr("Entre le code pour confirmer."), true).then(ok => { if (!ok) return; entries = entries.filter(e => e.id !== id); save(); render(); doneBox(tr("Membre supprimé"), fmt("« {name} » a bien été supprimé.", { name: en ? svcName(en) : "" })); }); }
+    if (a === "del") { const en = entries.find(e => e.id === id); pinBox(tr("Supprimer cette entrée ?"), tr("Entre le code pour confirmer."), true).then(ok => { if (!ok) return; toTrash(id); render(); doneBox(tr("Membre supprimé"), fmt("« {name} » est dans la corbeille (Paramètres).", { name: en ? svcName(en) : "" })); }); }
   };
 }
 
@@ -3085,6 +3206,7 @@ function settingsDialog(openKey) {
     ${isGuest() ? "" : `<details class="card dr"${openKey === "mod" ? " open" : ""}><summary><span class="sl"><span class="si"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg></span>${tr("Modifier / Supprimer")}</span></summary><div class="in">
       <div class="stk"><input id="sq" placeholder="${tr("Rechercher un service ou un e-mail…")}" autocomplete="off"></div>
       <div id="sl">${editList("")}</div></div></details>`}
+    ${isGuest() ? "" : `<button type="button" class="card binbtn" id="gobin"><span class="sl"><span class="si"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/></svg></span>${tr("Corbeille")} (${trashCount()})</span><span>›</span></button>`}
     ${window.__syncCard ? window.__syncCard(openKey) : ""}
     ${window.__inviteCard ? window.__inviteCard(openKey) : ""}
     <details class="card dr"><summary><span class="sl"><span class="si"><svg viewBox="0 0 24 24" aria-hidden="true"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg></span>${tr("Envoyer la liste des membres")}</span></summary><div class="in">
@@ -3103,6 +3225,7 @@ function settingsDialog(openKey) {
     g.querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b));
     if (g.dataset.p === "lg") { render(); settingsDialog("lg"); }
   });
+  const gb = $("#gobin"); if (gb) gb.onclick = () => { d.close(); view = "bin"; current = null; window.scrollTo(0, 0); render(); };
   const sqi = $("#sq"); if (sqi) sqi.oninput = ev => { $("#sl").innerHTML = editList(ev.target.value); };
   $("#cx").onclick = () => d.close();
   if (window.__syncBind) window.__syncBind(d);
@@ -3180,6 +3303,7 @@ function editForm(e, back) {
     <div class="card" style="padding:4px 16px">
       ${row(tr("Nom"), "nom")}<div class="f"><span class="k">${tr("E-mail")}</span>${emHtml(e.email)}<input type="hidden" name="email" value="${esc(e.email)}"></div>${row(tr("Mot de passe"), "mot_de_passe", 1)}${row(tr("Clé d'accès"), "cle_acces", 1)}${row(tr("Note"), "note")}
       <div class="f"><span class="k">QR code</span><textarea name="qr" rows="3" style="flex:1;min-width:0">${esc(e.qr || "")}</textarea></div>
+      <div class="f"><span class="k">${tr("Type")}</span><select name="type"><option value="membre"${typeOf(e) === "service" ? "" : " selected"}>${tr("Membre")}</option><option value="service"${typeOf(e) === "service" ? " selected" : ""}>${tr("Service")}</option></select></div>
       <div class="f"><span class="k">${tr("Rôle")}</span><select name="role"><option value="normal"${e.role === "admin" ? "" : " selected"}>${tr("Normal")}</option><option value="admin"${e.role === "admin" ? " selected" : ""}>Admin</option></select></div>
       <div class="f"><span class="k">ID</span><span class="v">${esc(e.idm || "")}</span><button type="button" data-cp>${tr("Copier")}</button></div>
     </div>
@@ -3252,7 +3376,32 @@ function editDialog(e, presetNom, back) {
   ];
   const data = e ? { nom: e.nom, email: e.email, mot_de_passe: e.mot_de_passe, cle_acces: e.cle_acces, note: e.note, qr: e.qr || "" }
                  : { nom: presetNom || "", email: "", mot_de_passe: "", cle_acces: "", note: "", qr: "" };
-  let i = 0;
+  let i = 0, fromList = false;   // fromList : service existant choisi (on saute le nom)
+  const preset = presetNom ? entries.find(x => svcKey(x) === svcKey({ nom: presetNom })) : null;
+  data.type = preset ? typeOf(preset) : "";
+  const show = () => { if (!d.open) d.showModal(); };
+  function pickType() {   // 1er choix : membre ou service
+    d.innerHTML = `<div class="note">${tr("Nouvelle entrée")}</div>
+      <h1 style="font-size:calc(20px*var(--ts,1));margin:6px 0 12px">${tr("Que voulez-vous enregistrer ?")}</h1>
+      <div class="pick"><button type="button" data-ty="membre">${tr("Membre")}</button><button type="button" data-ty="service">${tr("Service")}</button></div>`;
+    show(); d.__back = cancel;
+    d.querySelectorAll("[data-ty]").forEach(b => b.onclick = () => {
+      if (data.type !== b.dataset.ty) data.nom = "";
+      data.type = b.dataset.ty; fromList = false; i = 0; data.type === "service" ? pickService() : step();
+    });
+  }
+  function pickService() {   // service déjà existant ou nouveau
+    const have = groups().filter(isSv);
+    d.innerHTML = `<div class="note">${tr("Service")}</div>
+      <h1 style="font-size:calc(20px*var(--ts,1));margin:6px 0 12px">${tr("Choisir le service")}</h1>
+      <div class="pick">${have.map((g, n) => `<button type="button" data-sv="${n}">${esc(g.name)}</button>`).join("")}
+      <button type="button" class="p" id="nsv">${tr("+ Nouveau service")}</button></div>
+      <div class="row" style="margin-top:8px"><button type="button" id="pt">${tr("← Précédent")}</button></div>`;
+    show(); d.__back = pickType;
+    d.querySelectorAll("[data-sv]").forEach(b => b.onclick = () => { data.nom = have[+b.dataset.sv].name; fromList = true; i = 1; step(); });
+    $("#nsv").onclick = () => { data.nom = ""; fromList = false; i = 0; step(); };
+    $("#pt").onclick = pickType;
+  }
   d.addEventListener("close", () => { d.__back = null; }, { once: true });
   const cancel = () => { delete d.dataset.keep; d.__back = null; back ? settingsDialog() : d.close(); };
 
@@ -3271,7 +3420,7 @@ function editDialog(e, presetNom, back) {
     const [k, lab] = STEPS[i], last = i === STEPS.length - 1;
     d.innerHTML = `<form id="ef">
       <div class="note">${e ? tr("Modifier") : tr("Nouvelle entrée")} · ${i + 1}/${STEPS.length}</div>
-      <h1 style="font-size:calc(20px*var(--ts,1));margin:6px 0 12px">${lab}</h1>
+      <h1 style="font-size:calc(20px*var(--ts,1));margin:6px 0 12px">${k !== "nom" ? lab : data.type === "service" ? tr("Nom du nouveau service") : tr("Nom du membre")}</h1>
       ${k === "note" || k === "qr"
         ? `<textarea id="sf" rows="3">${esc(data[k])}</textarea>${k === "qr" ? `<button type="button" id="qrph" style="width:100%;margin-top:8px">${tr("Ajouter la photo du QR code")}</button>` : ""}`
         : k === "email" ? emHtml(data.email, 'id="sf" enterkeyhint="next"')
@@ -3279,7 +3428,7 @@ function editDialog(e, presetNom, back) {
       <div id="er" style="${ERR_STYLE}"></div>
       <div class="row" style="margin-top:4px">
         <span class="sp"></span>
-        ${i > 0 ? `<button type="button" id="pv">${tr("← Précédent")}</button>` : ""}
+        ${i > 0 || !presetNom ? `<button type="button" id="pv">${tr("← Précédent")}</button>` : ""}
         <button class="p" id="nx">${last ? tr("Enregistrer") : tr("Suivant →")}</button>
       </div></form>`;
     if (!d.open) d.showModal();
@@ -3300,7 +3449,12 @@ function editDialog(e, presetNom, back) {
       if (text) { f.value = text; f.oninput(); toast(tr("QR code lu")); }
       else $("#er").textContent = tr(text === null ? "Mettez à jour l'application pour lire une photo" : "Aucun QR code trouvé sur cette photo");
     });
-    if (i > 0) $("#pv").onclick = () => { keep(); i--; step(); };
+    const pv = $("#pv"); if (pv) pv.onclick = () => {
+      keep();
+      if (i === 1 && fromList) pickService();
+      else if (i === 0) data.type === "service" ? pickService() : pickType();
+      else { i--; step(); }
+    };
     f.oninput = () => { f.style.outline = ""; $("#er").textContent = ""; guard(); };
     if (emw) emBind(emw, () => { f.style.outline = ""; $("#er").textContent = ""; guard(); });
     const go = () => {
@@ -3327,7 +3481,7 @@ function editDialog(e, presetNom, back) {
     };
     $("#ef").onsubmit = ev => { ev.preventDefault(); go(); };   // Enter = suivant
   }
-  step();
+  presetNom ? step() : pickType();
 }
 
 // Ajuste le mot « Créateur » pour qu'il tienne dans son cadre sans le dépasser
@@ -3543,6 +3697,7 @@ window.__androidBack = function () {
   if (view === "tono" && tonoStyle) { tonoStyle = false; render(); return true; }
   if (view === "tono" && tonoMode === "list" && tonoReady) { tonoMode = "poem"; window.scrollTo(0, 0); render(); return true; }   // liste ouverte sans choix : retour au poème précédent
   if (current !== null) { current = null; hl = null; window.scrollTo(0, 0); render(); return true; }
+  if ((view === "list" || view === "tono") && navBack()) return true;   // retour à l'écran récent
   if (view !== "home") { view = "home"; query = ""; window.scrollTo(0, 0); render(); return true; }
   return false;
 };

@@ -14,7 +14,7 @@
   var SUPABASE_URL = "https://jwrzoxbqkgzhcionvqus.supabase.co";
   var SUPABASE_KEY = "sb_publishable_JkxbaAB8qLJOntR8TmD_wQ_2zJDJmrI";   // clé publique : la sécurité est assurée par les règles RLS
   var TABLE = "app_data";
-  var SYNC_KEYS = ["coffre.data.v2", "coffre.creator.v1", "tono_added", "tono_deleted", "tono_edited"];
+  var SYNC_KEYS = ["coffre.data.v2", "coffre.creator.v1", "tono_added", "tono_deleted", "tono_edited", "tono_trash"];
   var STORE_KEY = "coffre.data.v2", SEED_KEY = "coffre.seeded.v1", TONO_ADD_KEY = "tono_added";
   var DIRTY_KEY = "sb.dirty", LINK_PREFIX = "sb.linked.";
 
@@ -48,9 +48,9 @@
   function getDirty() { try { return JSON.parse(ls.getItem(DIRTY_KEY) || "{}") || {}; } catch (e) { return {}; } }
   function setDirty(d) { applying = true; try { rawSet.call(ls, DIRTY_KEY, JSON.stringify(d)); } catch (e) {} applying = false; refreshBadge(); }
   function isSyncKey(k) { return SYNC_KEYS.indexOf(k) >= 0; }
-  function idOf(k, x) { return k === STORE_KEY ? x && x.id : k === TONO_ADD_KEY ? String(x && x.titre || "").trim().toLowerCase() : null; }
+  function idOf(k, x) { return k === STORE_KEY || k === "tono_trash" ? x && x.id : k === TONO_ADD_KEY ? String(x && x.titre || "").trim().toLowerCase() : null; }
   function mergeArr(k, remote, local) {   // première liaison d'un téléphone : on garde tout, sans doublon
-    if (k !== STORE_KEY && k !== TONO_ADD_KEY) return remote;
+    if (k !== STORE_KEY && k !== TONO_ADD_KEY && k !== "tono_trash") return remote;
     var seen = {}, out = [];
     remote.concat(local).forEach(function (x) { var i = idOf(k, x); if (i && seen[i]) return; if (i) seen[i] = 1; out.push(x); });
     return out;
